@@ -1,0 +1,322 @@
+[
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_eq_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "block_only",
+    "method": "FC_SE",
+    "start": 3,
+    "count": 3,
+    "shots": [
+      6628637184,
+      6899770880,
+      6989918976
+    ],
+    "cert": 3,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 274
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_eq_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "block_only",
+    "method": "FC_SE",
+    "start": 0,
+    "count": 3,
+    "shots": [
+      7033778176,
+      6837502208,
+      6803770112
+    ],
+    "cert": 3,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 274
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_eq_ADAPT10",
+    "setting_id": "strict",
+    "mode": "block_only",
+    "method": "FC_SE",
+    "start": 3,
+    "count": 3,
+    "shots": [
+      22411827200,
+      20544308096,
+      21141839872
+    ],
+    "cert": 3,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 326
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_eq_ADAPT10",
+    "setting_id": "strict",
+    "mode": "block_only",
+    "method": "FC_SE",
+    "start": 0,
+    "count": 3,
+    "shots": [
+      21748993024,
+      32412012544,
+      20618419712
+    ],
+    "cert": 3,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 342
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_eq_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "quad_own",
+    "method": "FC_SE",
+    "start": 0,
+    "count": 3,
+    "shots": [
+      4419439104,
+      4359918752,
+      4602961408
+    ],
+    "cert": 3,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 263
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_eq_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "linear",
+    "method": "FC_SE",
+    "start": 0,
+    "count": 3,
+    "shots": [
+      6883767040,
+      7029527552,
+      6947147264
+    ],
+    "cert": 3,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 271
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_eq_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "quad_own",
+    "method": "FC_SE",
+    "start": 3,
+    "count": 3,
+    "shots": [
+      4283222464,
+      4623797696,
+      4330729216
+    ],
+    "cert": 3,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 292
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_eq_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "linear",
+    "method": "FC_SE",
+    "start": 3,
+    "count": 3,
+    "shots": [
+      6906570624,
+      6904325888,
+      6816180480
+    ],
+    "cert": 3,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 300
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_eq_ADAPT10",
+    "setting_id": "strict",
+    "mode": "linear",
+    "method": "FC_SE",
+    "start": 0,
+    "count": 3,
+    "shots": [
+      22544515456,
+      22395971200,
+      32082244096
+    ],
+    "cert": 3,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 368
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_eq_ADAPT10",
+    "setting_id": "strict",
+    "mode": "linear",
+    "method": "FC_SE",
+    "start": 3,
+    "count": 3,
+    "shots": [
+      22738763008,
+      21172255360,
+      27611891840
+    ],
+    "cert": 3,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 366
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_eq_ADAPT10",
+    "setting_id": "strict",
+    "mode": "quad_own",
+    "method": "FC_SE",
+    "start": 0,
+    "count": 3,
+    "shots": [
+      20734014272,
+      20845049024,
+      13075235264
+    ],
+    "cert": 3,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 370
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_eq_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "quad_x0",
+    "method": "FC_SE",
+    "start": 0,
+    "count": 3,
+    "shots": [
+      4003104256,
+      4531428160,
+      4588424704
+    ],
+    "cert": 3,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 264
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_eq_ADAPT10",
+    "setting_id": "strict",
+    "mode": "quad_own",
+    "method": "FC_SE",
+    "start": 3,
+    "count": 3,
+    "shots": [
+      16202676736,
+      17210851264,
+      18738806336
+    ],
+    "cert": 3,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 387
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_eq_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "quad_x0",
+    "method": "FC_SE",
+    "start": 3,
+    "count": 3,
+    "shots": [
+      3854102976,
+      4433319360,
+      4337382144
+    ],
+    "cert": 3,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 290
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_eq_ADAPT10",
+    "setting_id": "strict",
+    "mode": "quad_x0",
+    "method": "FC_SE",
+    "start": 0,
+    "count": 3,
+    "shots": [
+      15196368704,
+      22414550208,
+      20714700800
+    ],
+    "cert": 3,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 350
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_eq_ADAPT10",
+    "setting_id": "strict",
+    "mode": "quad_x0",
+    "method": "FC_SE",
+    "start": 3,
+    "count": 3,
+    "shots": [
+      21478062592,
+      20805400512,
+      22070373952
+    ],
+    "cert": 3,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 356
+  }
+]

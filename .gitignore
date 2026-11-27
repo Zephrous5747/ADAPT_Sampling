@@ -61,8 +61,13 @@ part2_estimator_design/cluster/
 # Artifact archives built by part2_estimator_design/scripts/make_archive.py
 dist/
 
-# The reports folder (drafts, supplement, generated tables, figures, PDFs) is kept locally
-reports/
+# The reports folder (drafts, supplement, generated tables, figures, PDFs) is kept locally,
+# except the two TikZ workflow sources archived for Main Fig. 2 and SI Fig. S1
+reports/*
+!reports/figures/
+reports/figures/*
+!reports/figures/fig_workflow_gs.tex
+!reports/figures/fig_workflow_full.tex
 
 # Group-meeting presentation (LaTeX sources, figure copies, build files and PDF) is kept locally
 presentation/
@@ -72,3 +77,14 @@ tmp_oracle/
 
 # Checkpoints of runs in progress (the finished records are the .jsonl files next to them)
 **/ckpt/
+
+# Workspace-local agent rules, chat exports, legacy CSV mirror, and scratch/smoke/cache outputs
+AGENTS.md
+part2_estimator_design/logs/conversation_*.jsonl
+part2_estimator_design/logs/conversation_*.md
+part2_estimator_design/reports/
+part2_estimator_design/runs/jctc_r2_experiments_phaseA.json
+part2_estimator_design/runs/jctc_r4_experiments/b4_n2_cache.pkl
+part2_estimator_design/runs/reframe_pilot/
+part2_estimator_design/runs/reframe_smoke/
+part2_estimator_design/runs/stage1b_checks/

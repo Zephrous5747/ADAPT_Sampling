@@ -25,10 +25,11 @@ import part1_bridge  # noqa: E402,F401
 import reframe_run  # noqa: E402
 
 
-def one(state_id: str) -> dict:
+def one(args_tuple: tuple[str, str]) -> dict:
+    state_id, grouping = args_tuple
     protocol = json.loads(reframe_run.PROTOCOL.read_text())
     case = reframe_run.case_of(state_id, protocol)
-    selector, _, _ = reframe_run.build(case, 1e10, need_prior=False)
+    selector, _, _ = reframe_run.build(case, 1e10, grouping=grouping, need_prior=False)
     cand = list(selector.candidates)
     g = np.sort(np.abs(selector.truth[cand]))[::-1]
     lib = selector.library
@@ -44,16 +45,17 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("states", nargs="*")
     parser.add_argument("--workers", type=int, default=4)
-    parser.add_argument("--out", type=Path, default=None, help="default: reports/prior/state_gaps.csv")
+    parser.add_argument("--grouping", type=str, default="fc_linf")
+    parser.add_argument("--out", type=Path, default=None, help="default: reframe/summaries/state_gaps.csv")
     args = parser.parse_args()
     protocol = json.loads(reframe_run.PROTOCOL.read_text())
     states = args.states or [s["id"] for s in protocol["fixed_states"] if "_cas_" not in s["id"] and "dz8o" not in s["id"] and "cas" not in s["id"].lower()]
-    print(len(states), "states", flush=True)
-    out = args.out or ROOT / "reports" / "prior" / "state_gaps.csv"
+    print(len(states), "states", f"(grouping={args.grouping})", flush=True)
+    out = args.out or ROOT / "reframe" / "summaries" / "state_gaps.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     rows = []
     with Pool(args.workers) as pool:
-        for row in pool.imap_unordered(one, states):
+        for row in pool.imap_unordered(one, [(s, args.grouping) for s in states]):
             rows.append(row)
             print(row["state"], "gap %.3f" % row["rel_gap"], "contexts/product %.2f" % row["mean_contexts_per_product"], "CZ %.1f" % row["mean_two_qubit"], flush=True)
     rows.sort(key=lambda r: r["state"])

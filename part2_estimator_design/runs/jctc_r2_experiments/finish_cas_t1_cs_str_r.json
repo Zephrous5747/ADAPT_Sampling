@@ -1,0 +1,230 @@
+[
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_str_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "block_only",
+    "method": "FC_SE_CS_DATA",
+    "start": 0,
+    "count": 2,
+    "shots": [
+      1026717440,
+      1046935552
+    ],
+    "cert": 2,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 155
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_str_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "block_only",
+    "method": "FC_SE_CS_DATA",
+    "start": 2,
+    "count": 2,
+    "shots": [
+      1056451648,
+      1061753600
+    ],
+    "cert": 2,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 162
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_str_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "block_only",
+    "method": "FC_SE_CS_DATA",
+    "start": 4,
+    "count": 2,
+    "shots": [
+      1055700608,
+      1053178304
+    ],
+    "cert": 2,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 162
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_str_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "linear",
+    "method": "FC_SE_CS_DATA",
+    "start": 2,
+    "count": 2,
+    "shots": [
+      1062863296,
+      1077500160
+    ],
+    "cert": 2,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 162
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_str_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "linear",
+    "method": "FC_SE_CS_DATA",
+    "start": 4,
+    "count": 2,
+    "shots": [
+      1075068928,
+      1037712832
+    ],
+    "cert": 2,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 162
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_str_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "quad_own",
+    "method": "FC_SE_CS_DATA",
+    "start": 2,
+    "count": 2,
+    "shots": [
+      1062825664,
+      1071637248
+    ],
+    "cert": 2,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 162
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_str_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "linear",
+    "method": "FC_SE_CS_DATA",
+    "start": 0,
+    "count": 2,
+    "shots": [
+      1177663616,
+      1045517568
+    ],
+    "cert": 2,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 163
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_str_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "quad_own",
+    "method": "FC_SE_CS_DATA",
+    "start": 0,
+    "count": 2,
+    "shots": [
+      980721152,
+      1045517568
+    ],
+    "cert": 2,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 160
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_str_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "quad_own",
+    "method": "FC_SE_CS_DATA",
+    "start": 4,
+    "count": 2,
+    "shots": [
+      1049644992,
+      1037712832
+    ],
+    "cert": 2,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 161
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_str_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "quad_x0",
+    "method": "FC_SE_CS_DATA",
+    "start": 4,
+    "count": 2,
+    "shots": [
+      1075068928,
+      1037712832
+    ],
+    "cert": 2,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 162
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_str_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "quad_x0",
+    "method": "FC_SE_CS_DATA",
+    "start": 0,
+    "count": 2,
+    "shots": [
+      1177663616,
+      1045517568
+    ],
+    "cert": 2,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 163
+  },
+  {
+    "kind": "t1",
+    "state_id": "H2O_cas_str_ADAPT10",
+    "setting_id": "rho010",
+    "mode": "quad_x0",
+    "method": "FC_SE_CS_DATA",
+    "start": 2,
+    "count": 2,
+    "shots": [
+      1062863296,
+      1077500160
+    ],
+    "cert": 2,
+    "wrong": 0,
+    "miss": 0,
+    "hist_drove_stop": 0,
+    "tight_ckpts": 0,
+    "total_ckpts": 162
+  }
+]

@@ -173,15 +173,18 @@ def gradient_matrix(problem: GradientProblem, n_library: int | None = None):
     )
 
 
-GROUPINGS = ("weight", "mass")
+GROUPINGS = ("weight", "mass", "linf", "l2")
 
 
 def apply_grouping(problem, grouping: str) -> None:
     """Switch the first-fit insertion order of the fully commuting groupings of a loaded problem (``weight``: Part I's default, decreasing Pauli weight).
 
-    ``mass`` is sorted insertion by coefficient size (Crawford et al.): the shared parent grouping inserts the Paulis of ``B_0`` by decreasing
-    ``sum_i |C_il|`` (the coefficient mass over the whole pool), the grouping of each gradient on its own (independent elimination) by its own
-    ``|C_il|``; ties by label.  Part I's code is not touched: the cached groupings are replaced on the instance.
+    ``mass`` is sorted insertion by total L1 coefficient mass ``sum_i |C_il|`` across the pool;
+    ``linf`` is sorted insertion by L-infinity coefficient magnitude ``max_i |C_il|`` across the pool
+    (a tight 2x bound on worst-case pairwise contrast ``max_{i,k} |C_il - C_kl|``);
+    ``l2`` is sorted insertion by pool L2 norm ``sqrt(sum_i C_il^2)`` (exact uniform-lambda dual weight).
+    For individual per-gradient grouping, ``mass``, ``linf``, and ``l2`` all reduce to decreasing ``|C_il|``;
+    ties by label. Part I's code is not touched: the cached groupings are replaced on the instance.
     """
     if grouping not in GROUPINGS:
         raise ValueError(f"grouping must be one of {GROUPINGS}")
@@ -189,11 +192,22 @@ def apply_grouping(problem, grouping: str) -> None:
         return
     from pauli_fc import greedy_fc_groups  # Part I
 
-    mass: dict[str, float] = {}
-    for terms in problem.commutator_terms:
-        for label, coefficient in terms.items():
-            mass[label] = mass.get(label, 0.0) + abs(coefficient)
-    order = sorted(problem.universal_support, key=lambda s: (-mass[s], s))
+    score: dict[str, float] = {}
+    if grouping == "mass":
+        for terms in problem.commutator_terms:
+            for label, coefficient in terms.items():
+                score[label] = score.get(label, 0.0) + abs(coefficient)
+    elif grouping == "linf":
+        for terms in problem.commutator_terms:
+            for label, coefficient in terms.items():
+                v = abs(coefficient)
+                if v > score.get(label, 0.0):
+                    score[label] = v
+    elif grouping == "l2":
+        for terms in problem.commutator_terms:
+            for label, coefficient in terms.items():
+                score[label] = score.get(label, 0.0) + float(coefficient) ** 2
+    order = sorted(problem.universal_support, key=lambda s: (-score[s], s))
     problem._parent_groups = greedy_fc_groups(order, sort=False)
     problem._parent_sigmas = None
 
@@ -201,4 +215,4 @@ def apply_grouping(problem, grouping: str) -> None:
         return [greedy_fc_groups(sorted(terms, key=lambda s: (-abs(terms[s]), s)), sort=False) for terms in problem.commutator_terms]
 
     problem.individual_fc_groups = individual
-    problem.fc_ordering = "mass"
+    problem.fc_ordering = grouping

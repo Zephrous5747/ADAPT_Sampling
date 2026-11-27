@@ -39,7 +39,7 @@ import part1_bridge  # noqa: E402,F401
 from classical_prior import sparse_state  # noqa: E402
 from contexts import build_context_library  # noqa: E402
 from design import build_fragment_problems  # noqa: E402
-from reframe import METHODS, ReframeSelector  # noqa: E402
+from reframe import METHODS, PRIOR_METHODS, ReframeSelector  # noqa: E402
 from sampler import OracleMoments  # noqa: E402
 from trajectory import CHEMICAL_ACCURACY, AdaptSystem, problem_at, run_adapt  # noqa: E402
 
@@ -59,7 +59,8 @@ class Study:
     """The state-independent parts of one geometry: system, context library and the fragment problems."""
 
     def __init__(self, system_id: str, selection_cap: float, trajectory_cap: float, max_generators: int, restart_ratio: float,
-                 batch_fix: bool, gtol: float, full_dominance: bool = False, leader_out: bool = False) -> None:
+                 batch_fix: bool, gtol: float, full_dominance: bool = False, leader_out: bool = False, fc_order: str = "weight",
+                 split_mode: str = "unconstrained", prune_dead: bool = False) -> None:
         self.system_id = system_id
         self.case = BASE_CASE[system_id]
         self.selection_cap = selection_cap
@@ -69,10 +70,16 @@ class Study:
         self.batch_fix = batch_fix
         self.full_dominance = full_dominance
         self.leader_out = leader_out  # T25: relative certificate against the other survivors only
+        self.fc_order = fc_order
+        self.split_mode = split_mode
+        self.prune_dead = prune_dead
         self.system = AdaptSystem.build(self.case)
         self.system.gtol = gtol
         problem = self.system.problem
-        self.library = build_context_library(problem, "mass")
+        if fc_order != "weight":
+            part1_bridge.apply_grouping(problem, fc_order)
+        strategy = "linf" if fc_order == "linf" else "mass"
+        self.library = build_context_library(problem, strategy)
         hf_prior = OracleMoments(self.library, self.system.full_state(self.system.hf))
         self.base = build_fragment_problems(problem, self.library, hf_prior, "II-0")
         split = build_fragment_problems(problem, self.library, hf_prior, "II-A")
@@ -86,7 +93,7 @@ class Study:
         problem = problem_at(self.system.problem, full, f"{self.case}_step{k}", energy=self.system.energy(psi), sector_gradients=exact_gradients)
         dist = np.clip(OracleMoments(self.library, full).distributions_matrix().copy(), 0.0, None)
         dist /= dist.sum(axis=1, keepdims=True)
-        if method == "FC_SE_CS":  # the other arms read no classical prior
+        if method in PRIOR_METHODS:  # only prior-enabled methods read the sparse classical prior
             ops, params = self.system.current_ansatz
             prior = OracleMoments(self.library, self.system.full_state(sparse_state(self.system.generators, ops, params, self.system.hf)))
             for alpha in range(self.library.n_contexts):
@@ -116,7 +123,8 @@ class Study:
             started = time.perf_counter()
             selector = self.selector(psi, exact_gradients, k, remaining, method)
             result = selector.run(rng, method, rho, delta, "literal", restart_ratio=self.restart_ratio, batch_fix=self.batch_fix,
-                                  full_dominance=self.full_dominance, leader_out=self.leader_out)
+                                  full_dominance=self.full_dominance, leader_out=self.leader_out, split_mode=self.split_mode,
+                                  prune_dead=self.prune_dead)
             chosen = result["selected_index"]
             fallback = chosen is None
             if fallback:  # no candidate left to select (stationary): take the exact best so that the trajectory is defined
@@ -127,6 +135,8 @@ class Study:
                     "shortfall": float(1.0 - absg[int(chosen)] / absg.max()) if absg.max() > 0 else 0.0, "n_blocks": result["n_blocks"],
                     "rounds": result["rounds_reached"], "block_failures": result["block_failures"], "history_failures": result["history_failures"],
                     "cap_hit": bool(result.get("cap_hit", False)), "fallback": fallback, "max_abs_gradient": float(absg.max()),
+                    "fallback_designs": int(result.get("fallback_designs", 0)),
+                    "design_choices": list(result.get("design_choices", [])),
                     "seconds": round(time.perf_counter() - started, 2)}
             selections.append(info)
             total["shots"] += info["shots"]
@@ -184,7 +194,9 @@ def _one(task: dict) -> dict:
     started = time.perf_counter()
     result = _STUDY.trajectory(task, ckpt)
     return {**{k: task[k] for k in ("task_id", "system_id", "method", "setting_id", "rho", "delta", "trial", "seed")},
-            "restart_ratio": _STUDY.restart_ratio, "batch_fix": _STUDY.batch_fix, "full_dominance": _STUDY.full_dominance, "leader_out": _STUDY.leader_out, "protocol_version": _CONTEXT["version"],
+            "restart_ratio": _STUDY.restart_ratio, "batch_fix": _STUDY.batch_fix, "full_dominance": _STUDY.full_dominance,
+            "leader_out": _STUDY.leader_out, "fc_order": _STUDY.fc_order, "split_mode": _STUDY.split_mode,
+            "prune_dead": _STUDY.prune_dead, "protocol_version": _CONTEXT["version"],
             "wall_seconds": round(time.perf_counter() - started, 1), **result}
 
 
@@ -192,7 +204,7 @@ _CONTEXT: dict = {}
 
 
 def tasks_for(protocol: dict, system_id: str, method: str, setting_id: str, trials: int, start: int, full_dominance: bool = False,
-              leader_out: bool = False) -> list[dict]:
+              leader_out: bool = False, prune_dead: bool = False) -> list[dict]:
     rho, delta = SETTINGS[setting_id]
     tasks = []
     for trial in range(start, start + trials):
@@ -202,6 +214,8 @@ def tasks_for(protocol: dict, system_id: str, method: str, setting_id: str, tria
             key += "|dominance1"
         if leader_out:  # T25: same seed, a different record id
             key += "|leaderout1"
+        if prune_dead:
+            key += "|prune1"
         tasks.append(dict(task_id=hashlib.sha256(key.encode()).hexdigest()[:20], system_id=system_id, method=method, setting_id=setting_id,
                           rho=rho, delta=delta, trial=trial, seed=int.from_bytes(digest[:8], "big")))
     return tasks
@@ -224,6 +238,12 @@ def main() -> None:
                         help="T24: FC_FULL accepts a sole virtual survivor (all other candidates strictly dominated) also at rho > 0")
     parser.add_argument("--leader-out", action="store_true",
                         help="T25: the relative certificate takes the maximum upper bound over the other survivors only (leader excluded)")
+    parser.add_argument("--fc-order", choices=("weight", "mass", "linf"), default="weight",
+                        help="shared FC insertion/completion ordering (default: weight; linf = max_i |a_ij|)")
+    parser.add_argument("--split-mode", choices=("unconstrained", "convex"), default="unconstrained",
+                        help="splitting constraint: unconstrained (signed) or convex (0 <= x/a <= 1, conserving L1 range)")
+    parser.add_argument("--prune-dead", action="store_true",
+                        help="prune dead-only contexts of eliminated candidates at intra-block checkpoints")
     parser.add_argument("--gtol", type=float, default=None, help="BFGS gtol of the re-optimisation (default: the protocol's 1e-5)")
     parser.add_argument("--out", type=Path, default=Path("runs/reframe_traj"))
     parser.add_argument("--resume", action="store_true")
@@ -249,7 +269,7 @@ def main() -> None:
         started = time.perf_counter()
         max_generators, selection_cap, trajectory_cap = limits(system_id)
         _STUDY = Study(system_id, selection_cap, trajectory_cap, max_generators, args.restart_ratio, not args.no_batch_fix, gtol, args.full_dominance,
-                        args.leader_out)
+                        args.leader_out, fc_order=args.fc_order, split_mode=args.split_mode, prune_dead=args.prune_dead)
         print(f"{system_id}: {_STUDY.library.n_contexts} contexts, {len(_STUDY.coords)} generators, exact ADAPT {_STUDY.exact_iterations} steps "
               f"to dE {_STUDY.exact[-1].error:.2e} ({time.perf_counter() - started:.0f}s)", flush=True)
         for method in args.methods:
@@ -258,7 +278,7 @@ def main() -> None:
                 done = set()
                 if path.exists():
                     done = {json.loads(line)["task_id"] for line in path.read_text().splitlines() if line.strip()}
-                tasks = [t for t in tasks_for(protocol, system_id, method, setting_id, trials, args.trial_start, args.full_dominance, args.leader_out) if t["task_id"] not in done]
+                tasks = [t for t in tasks_for(protocol, system_id, method, setting_id, trials, args.trial_start, args.full_dominance, args.leader_out, args.prune_dead) if t["task_id"] not in done]
                 if not tasks:
                     print(f"{system_id} {method} {setting_id}: complete", flush=True)
                     continue

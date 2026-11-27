@@ -32,7 +32,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-PAPER = ROOT.parent / "reports" / "reframed" / "generator_selection_paper_filled"
+PAPER = ROOT.parent / "reports"
 GEN = PAPER / "generated"
 OUT = ROOT / "reports" / "prior"
 GEN.mkdir(parents=True, exist_ok=True)
@@ -91,33 +91,70 @@ def ratio(num: np.ndarray, den: np.ndarray) -> tuple[float, float, float]:
     return float(num.mean() / den.mean()), float(lo), float(hi)
 
 
+def _merge_trials(have: list[dict], rows: list[dict]) -> list[dict]:
+    seen = {r["trial"] for r in have}
+    return have + [r for r in rows if r["trial"] not in seen]
+
+
+def _norm_setting(token: str) -> str:
+    if token.startswith(("strict", "g125_strict", "g125_full_strict")):
+        return "strict"
+    if token.startswith(("rho010", "g125_rho010", "g125_full_rho010")):
+        return "rho010"
+    return token
+
+
 def matrix_cells() -> dict:
-    """(state, setting) -> arm -> records."""
+    """(state, setting) -> arm -> records for unified L_inf + convex protocol."""
     cells: dict = defaultdict(dict)
-    for key, rows in load("runs/reframe_v2").items():
-        state, method, setting, _ = key.split("__")
-        arm = {"FC_SE": "SG_SE", "FC_SE_CS": "SG_SE_CS+P", "FC_SE_CS_DATA": "SG_SE_CS"}.get(method)
-        if method == "FC_FULL":
-            arm = "SG_FULL" if setting == "strict" else "SG_FULL_oldrule"
-        cells[(state, setting)][arm] = rows
-    for folder in ("runs/reframe_v2_cas_a", "runs/reframe_v2_cas_b", "runs/reframe_v2_cas_c"):  # the 25 trials of H2O_cas_eq_ADAPT10 FC_SE_CS rho 0.1 that rf2_m4_cas did not finish (jobs rf2_m4_cas_res_a/b/c)
+    # Fixed-x0 baselines (SG_SE, SG_FULL) from runs/reframe_linf
+    for folder in ("runs/reframe_linf/fixed_core", "runs/reframe_linf/fixed_cas", "runs/reframe_linf/aux_cisd"):
         for key, rows in load(folder).items():
-            state, method, setting, _ = key.split("__")
-            arm = {"FC_SE": "SG_SE", "FC_SE_CS": "SG_SE_CS+P", "FC_SE_CS_DATA": "SG_SE_CS"}[method]
-            have = cells[(state, setting)].get(arm, [])
-            seen = {r["trial"] for r in have}
-            cells[(state, setting)][arm] = have + [r for r in rows if r["trial"] not in seen]
-    for key, rows in load("runs/reframe_v4").items():
-        state, method, setting, _ = key.split("__")
-        if method == "FC_FULL" and all(r.get("full_dominance") for r in rows):
-            cells[(state, setting)]["SG_FULL"] = rows
-        elif method == "FC_SE_CS_DATA":
-            cells[(state, setting)]["SG_SE_CS"] = rows
-    for key, rows in load("runs/reframe_v4_ig").items():
-        state, method, setting, _ = key.split("__")
+            parts = key.split("__")
+            state, method, tok = parts[0], parts[1], parts[2]
+            if method not in ("FC_SE", "FC_FULL"):
+                continue
+            setting = _norm_setting(tok)
+            if method == "FC_FULL" and setting == "rho010" and not all(r.get("full_dominance") for r in rows):
+                continue
+            arm = "SG_SE" if method == "FC_SE" else "SG_FULL"
+            cells[(state, setting)][arm] = _merge_trials(cells[(state, setting)].get(arm, []), rows)
+    # Convex-splitting methods (SG_SE_CS, SG_SE_CS+P) from runs/reframe_linf_cvx
+    for folder in ("runs/reframe_linf_cvx/fixed_core", "runs/reframe_linf_cvx/fixed_cas", "runs/reframe_linf_cvx/aux_cisd"):
+        for key, rows in load(folder).items():
+            parts = key.split("__")
+            state, method, tok = parts[0], parts[1], parts[2]
+            if method not in ("FC_SE_CS_DATA", "FC_SE_CS"):
+                continue
+            setting = _norm_setting(tok)
+            arm = "SG_SE_CS" if method == "FC_SE_CS_DATA" else "SG_SE_CS+P"
+            cells[(state, setting)][arm] = _merge_trials(cells[(state, setting)].get(arm, []), rows)
+    # Crawford coefficient-magnitude sorted IG-SE across all 17 STO-3G states
+    for key, rows in load("runs/reframe_linf/aux_igse_mass").items():
+        parts = key.split("__")
+        state, method, tok = parts[0], parts[1], parts[2]
         if method == "FC_SE":
-            cells[(state, setting)]["IG_SE"] = rows
+            setting = _norm_setting(tok)
+            cells[(state, setting)]["IG_SE"] = _merge_trials(cells[(state, setting)].get("IG_SE", []), rows)
     return cells
+
+
+def oracle_cells() -> dict:
+    """(state, setting) -> {'SG_SE_O': rows, 'SG_SE_CS_O': rows} for L_inf + convex."""
+    orc: dict = defaultdict(dict)
+    for key, rows in load("runs/reframe_linf/aux_oracle").items():
+        parts = key.split("__")
+        state, method, tok = parts[0], parts[1], parts[2]
+        if method == "FC_SE_ORACLE":
+            setting = _norm_setting(tok)
+            orc[(state, setting)]["SG_SE_O"] = _merge_trials(orc[(state, setting)].get("SG_SE_O", []), rows)
+    for key, rows in load("runs/reframe_linf_cvx/aux_oracle").items():
+        parts = key.split("__")
+        state, method, tok = parts[0], parts[1], parts[2]
+        if method == "FC_SE_CS_ORACLE":
+            setting = _norm_setting(tok)
+            orc[(state, setting)]["SG_SE_CS_O"] = _merge_trials(orc[(state, setting)].get("SG_SE_CS_O", []), rows)
+    return orc
 
 
 def sci(x: float) -> str:
@@ -256,15 +293,19 @@ def cost() -> None:
 
 def growth() -> None:
     base, fine = matrix_cells(), defaultdict(dict)
-    # v4: two H4 and two LiH states; v7: BeH2 ADAPT 4 and 7, water ADAPT 11 and 8 (same protocol, factor 1.25)
-    for folder in ("runs/reframe_v4_growth", "runs/reframe_v7_growth", "runs/reframe_v8_growth"):
-        for key, rows in load(folder).items():
-            state, method, setting, _ = key.split("__")
-            arm = {"FC_FULL": "SG_FULL", "FC_SE": "SG_SE", "FC_SE_CS_DATA": "SG_SE_CS"}.get(method)
-            if arm and not state.endswith("CISD"):  # CISD states are not part of the main study
-                fine[(state, setting)][arm] = rows
+    for key, rows in load("runs/reframe_linf/aux_growth").items():
+        parts = key.split("__")
+        state, method, tok = parts[0], parts[1], parts[2]
+        if method in ("FC_FULL", "FC_SE") and not state.endswith("CISD"):
+            arm = "SG_FULL" if method == "FC_FULL" else "SG_SE"
+            fine[(state, _norm_setting(tok))][arm] = rows
+    for key, rows in load("runs/reframe_linf_cvx/aux_growth").items():
+        parts = key.split("__")
+        state, method, tok = parts[0], parts[1], parts[2]
+        if method == "FC_SE_CS_DATA" and not state.endswith("CISD"):
+            fine[(state, _norm_setting(tok))]["SG_SE_CS"] = rows
     if not fine:
-        print("[growth] runs/reframe_v4_growth and runs/reframe_v7_growth not synced")
+        print("[growth] aux_growth not synced")
         return
     tex = []
     for (state, setting), d in sorted(fine.items(), key=lambda kv: (kv[0][1], state_key(kv[0][0]))):
@@ -309,13 +350,15 @@ def to_stalled_target(x: dict) -> dict:
 
 def traj() -> None:
     recs: dict = defaultdict(dict)  # (system, setting) -> arm -> trajectories
-    for folder in ("runs/reframe_traj", "runs/reframe_traj_lih", "runs/reframe_traj_fix", "runs/reframe_traj_h4", "runs/reframe_traj_h2o"):
-        for key, rows in load(folder).items():
-            system, method, setting = key.split("__")
-            arm = {"FC_SE": "SG_SE", "FC_SE_CS": "SG_SE_CS+P", "FC_SE_CS_DATA": "SG_SE_CS"}.get(method)
-            if method == "FC_FULL":
-                fixed = folder != "runs/reframe_traj" or setting in ("strict", "risk020") or all(r.get("full_dominance") for r in rows)
-                arm = "SG_FULL" if fixed else "SG_FULL_oldrule"
+    for key, rows in load("runs/reframe_linf/traj_li").items():
+        system, method, setting = key.split("__")[:3]
+        if method in ("FC_SE", "FC_FULL"):
+            arm = "SG_SE" if method == "FC_SE" else "SG_FULL"
+            recs[(system, setting)][arm] = [to_stalled_target(x) for x in rows]
+    for key, rows in load("runs/reframe_linf_cvx/traj_li").items():
+        system, method, setting = key.split("__")[:3]
+        if method in ("FC_SE_CS_DATA", "FC_SE_CS"):
+            arm = "SG_SE_CS" if method == "FC_SE_CS_DATA" else "SG_SE_CS+P"
             recs[(system, setting)][arm] = [to_stalled_target(x) for x in rows]
     tex, rows_csv = [], []
     names = {"strict": "(0, 0.05)", "risk020": "(0, 0.20)", "rho005": "(0.05, 0.05)", "rho010": "(0.10, 0.05)", "rho020": "(0.20, 0.05)"}
@@ -341,23 +384,27 @@ def traj() -> None:
                 best = np.mean([s["exact_best"] for s in sel])
                 good = np.mean([s["rho_good"] for s in sel])
                 tie_share = np.mean([sum(x["selections"][k]["shots"] for k in tie_steps if k < len(x["selections"])) / x["total_shots"] for x in r]) if tie_steps else float("nan")
+                untied_mean = float(np.mean([x["total_shots"] - sum(x["selections"][k]["shots"] for k in tie_steps if k < len(x["selections"])) for x in r])) if tie_steps else float(total.mean())
                 rr = ("", "", "")
                 if ref and arm != "SG_SE_CS":
                     rr = ratio(total, np.array([x["total_shots"] for x in ref], float))
                 cell = f"{rr[0]:.2f} [{rr[1]:.2f}, {rr[2]:.2f}]" if rr[0] != "" else "--" if arm != "SG_SE_CS" else "1"
                 tex.append(" & ".join([SYSTEMS[system], names[setting], TEX[arm], str(n), str(sum(bool(x["reached"]) for x in r)), f"{its.mean():.2f}",
-                                       sci(total.mean()), cell, f"{100 * cap:.0f}", f"{100 * best:.0f}", f"{100 * tie_share:.0f}" if tie_steps else "--"]) + r" \\")
+                                       sci(total.mean()), sci(untied_mean), cell, f"{100 * cap:.0f}", f"{100 * best:.0f}", f"{100 * tie_share:.0f}" if tie_steps else "--"]) + r" \\*")
                 rows_csv.append([system, setting, arm, n, sum(bool(x["reached"]) for x in r), f"{its.mean():.2f}", r[0]["exact_adapt_iterations"], f"{total.mean():.4g}",
                                  *(f"{v:.3f}" if v != "" else "" for v in rr), f"{cap:.3f}", f"{best:.3f}", f"{good:.3f}", f"{tie_share:.3f}",
                                  f"{1e3 * min(x['final_error'] for x in r):.4f}", f"{1e3 * max(x['final_error'] for x in r):.4f}",
                                  f"{total.std(ddof=1) if n > 1 else 0.0:.4g}",
-                                 f"{np.mean([x['total_shots'] - sum(x['selections'][k]['shots'] for k in tie_steps if k < len(x['selections'])) for x in r]):.4g}" if tie_steps else ""])
+                                 f"{untied_mean:.4g}" if tie_steps else ""])
                 FACTS[f"traj.{system}.{setting}.{arm}"] = {"n": n, "reached": sum(bool(x["reached"]) for x in r), "iterations": round(float(its.mean()), 2),
-                                                            "mean_total_shots": float(f"{total.mean():.4g}"), "ratio_to_SG_SE_CS": [round(v, 2) for v in rr] if rr[0] != "" else None,
+                                                            "mean_total_shots": float(f"{total.mean():.4g}"), "mean_untied_shots": float(f"{untied_mean:.4g}"),
+                                                            "ratio_to_SG_SE_CS": [round(v, 2) for v in rr] if rr[0] != "" else None,
                                                             "capped_selections_pct": round(100 * cap, 1), "exact_best_pct": round(100 * best, 1), "rho_good_pct": round(100 * good, 1),
                                                             "share_of_shots_at_cap_steps_pct": None if not tie_steps else round(100 * tie_share, 1)}
-                print(f"[traj] {system:10s} {setting:7s} {arm:11s} n={n} reached {sum(bool(x['reached']) for x in r)} iterations {its.mean():.2f} shots {total.mean():.3g} "
+                print(f"[traj] {system:10s} {setting:7s} {arm:11s} n={n} reached {sum(bool(x['reached']) for x in r)} iterations {its.mean():.2f} shots {total.mean():.3g} untied {untied_mean:.3g} "
                       f"ratio {cell}  capped {100 * cap:.0f}%  exact-best {100 * best:.0f}%  rho-good {100 * good:.0f}%  shots at cap steps {100 * tie_share:.0f}%")
+        if tex and tex[-1].endswith(r" \\*"):
+            tex[-1] = tex[-1][:-1]  # allow page break only after a completed system block
         tex.append(r"\midrule")
     with open(OUT / "t24_traj.csv", "w", newline="") as h:
         w = csv.writer(h)
@@ -369,10 +416,16 @@ def traj() -> None:
 
 
 def leaderout() -> None:
-    """T25: leader-out certificate (L_k >= (1 - rho) max over the other survivors of U_i) against the default Eq. (11), rho 0.1, same seeds
-    (runs/reframe_v5_lo against runs/reframe_v2 `__rho010__nr`); ratios are over the same trials, with a 95% interval from resampling trials."""
+    """T25: leader-out certificate against leader-in at rho=0.1, paired seeds (L_inf + convex)."""
     gaps = load_gaps()
-    cells, new_runs = matrix_cells(), load("runs/reframe_v5_lo")  # baselines: the matrix cells (the active-space cells are merged from several folders)
+    cells = matrix_cells()
+    new_runs: dict = {}
+    for key, rows in load("runs/reframe_linf/aux_lo_fixed").items():
+        if key.split("__")[1] == "FC_SE":
+            new_runs[key] = rows
+    for key, rows in load("runs/reframe_linf_cvx/aux_lo_fixed").items():
+        if key.split("__")[1] == "FC_SE_CS_DATA":
+            new_runs[key] = rows
     label = {"FC_SE": "SG_SE", "FC_SE_CS_DATA": "SG_SE_CS"}
     rows, tex = [], []
     for key in sorted(new_runs, key=lambda k: (k.split("__")[1] != "FC_SE_CS_DATA", gaps.get(k.split("__")[0], 9))):
@@ -410,13 +463,21 @@ def leaderout() -> None:
 
 
 def leaderout_traj() -> None:
-    """T25b: measured trajectories under the leader-out certificate (runs/reframe_traj_lo) against the default rule at the same setting
-    (runs/reframe_traj, reframe_traj_lih, reframe_traj_fix), same seeds, paired by trial."""
-    lo = load("runs/reframe_traj_lo")
-    lo.update(load("runs/reframe_traj_h4_lo"))  # square H4, run later on the cluster (rt7), paired with the stored default records of runs/reframe_traj_h4
+    """T25b: measured trajectories under leader-out vs leader-in (L_inf + convex), paired by trial."""
+    lo: dict = {}
+    for key, rows in load("runs/reframe_linf/traj_lo").items():
+        if key.split("__")[1] == "FC_SE":
+            lo[key] = rows
+    for key, rows in load("runs/reframe_linf_cvx/traj_lo").items():
+        if key.split("__")[1] == "FC_SE_CS_DATA":
+            lo[key] = rows
     base: dict = {}
-    for folder in ("runs/reframe_traj", "runs/reframe_traj_lih", "runs/reframe_traj_fix", "runs/reframe_traj_h4"):
-        base.update(load(folder))
+    for key, rows in load("runs/reframe_linf/traj_li").items():
+        if key.split("__")[1] == "FC_SE":
+            base[key] = rows
+    for key, rows in load("runs/reframe_linf_cvx/traj_li").items():
+        if key.split("__")[1] == "FC_SE_CS_DATA":
+            base[key] = rows
     label = {"FC_SE": "SG_SE", "FC_SE_CS_DATA": "SG_SE_CS"}
     names = {"rho005": "0.05", "rho010": "0.10", "rho020": "0.20"}
     tex, rows = [], []
@@ -462,11 +523,19 @@ def leaderout_traj() -> None:
 
 
 def rho_delta() -> None:
-    """T26: rho 0.1 together with delta 0.2 (runs/reframe_v6_delta) against delta 0.05 (runs/reframe_v2 `rho010__nr`, runs/reframe_v5_lo), for the default
-    certificate and the leader-out variant, on the seven states of T25.  Streams differ (the setting id is in the seed), so ratios are of means with
-    a 95% interval from resampling the trials of numerator and denominator independently."""
+    """T26: rho 0.1 together with delta 0.2 (runs/reframe_linf_cvx/aux_t26) against delta 0.05 (L_inf + convex)."""
     gaps = load_gaps()
-    base, lo05, new = load("runs/reframe_v2"), load("runs/reframe_v5_lo"), load("runs/reframe_v6_delta")
+    cells = matrix_cells()
+    lo05: dict = {}
+    for key, rows in load("runs/reframe_linf/aux_lo_fixed").items():
+        parts = key.split("__")
+        if parts[1] == "FC_SE":
+            lo05[(parts[0], parts[1])] = rows
+    for key, rows in load("runs/reframe_linf_cvx/aux_lo_fixed").items():
+        parts = key.split("__")
+        if parts[1] == "FC_SE_CS_DATA":
+            lo05[(parts[0], parts[1])] = rows
+    new = load("runs/reframe_linf_cvx/aux_t26")
     label = {"FC_SE": "SG_SE", "FC_SE_CS_DATA": "SG_SE_CS"}
     rows, tex = [], []
     keys = sorted({tuple(k.split("__")[:2]) for k in new}, key=lambda k: (k[1] != "FC_SE_CS_DATA", gaps.get(k[0], 9)))
@@ -476,12 +545,14 @@ def rho_delta() -> None:
         return a.mean() / b.mean(), lo_, hi_
     for state, method in keys:
         sh = lambda rows_: np.array([r["selection_shots"] for r in rows_], float)
-        d05, d02 = sh(base[f"{state}__{method}__rho010__nr"]), sh(new[f"{state}__{method}__rho010risk020__nr"])
-        l05, l02 = sh(lo05[f"{state}__{method}__rho010__nr_lo"]), sh(new[f"{state}__{method}__rho010risk020__nr_lo"])
-        s05 = sh(base[f"{state}__{method}__strict__nr"])
+        d05 = sh(cells[(state, "rho010")][label[method]])
+        d02 = sh(new[f"{state}__{method}__li"])
+        l05 = sh(lo05[(state, method)])
+        l02 = sh(new[f"{state}__{method}__lo"])
+        s05 = sh(cells[(state, "strict")][label[method]])
         rd, rl = ratio_ci(d02, d05), ratio_ci(l02, l05)
-        cert = sum(r["status"] == "certified" for key in (f"{state}__{method}__rho010risk020__nr", f"{state}__{method}__rho010risk020__nr_lo") for r in new[key])
-        wrong = sum(r["status"] == "certified" and not r["rho_good"] for key in (f"{state}__{method}__rho010risk020__nr", f"{state}__{method}__rho010risk020__nr_lo") for r in new[key])
+        cert = sum(r["status"] == "certified" for key in (f"{state}__{method}__li", f"{state}__{method}__lo") for r in new[key])
+        wrong = sum(r["status"] == "certified" and not r["rho_good"] for key in (f"{state}__{method}__li", f"{state}__{method}__lo") for r in new[key])
         n = len(d02) + len(l02)
         rows.append((method, state, gaps.get(state, float("nan")), n, cert, wrong, d05.mean(), d02.mean(), *rd, l05.mean(), l02.mean(), *rl, d02.mean() / s05.mean(), l02.mean() / s05.mean()))
         tex.append(" & ".join([state_label(state), f"{100 * gaps[state]:.1f}" if state in gaps else "--", TEX[label[method]], sci(d05.mean()), sci(d02.mean()), f"{rd[0]:.2f} [{rd[1]:.2f}, {rd[2]:.2f}]",
@@ -508,20 +579,25 @@ def rho_delta() -> None:
 
 
 def calibration() -> None:
-    """JCTC round 4: observed error rate of exact identification (rho 0) at inflated confidence budgets delta = 0.2, 0.5, 0.9 (runs/reframe_v9_cal),
-    pooled over the states of a system family.  A selection is wrong when it is certified and not an exact maximizer; an interval miss is a trial
-    in which any computed block or history interval did not contain the exact gradient."""
+    """JCTC round 4: observed error rate of exact identification (rho 0) at inflated confidence budgets delta = 0.2, 0.5, 0.9 (L_inf + convex)."""
     from scipy.stats import beta
 
-    data = load("runs/reframe_v9_cal")
+    data: dict = {}
+    for key, rows in load("runs/reframe_linf/aux_calib").items():
+        if key.split("__")[1] == "FC_SE":
+            data[key] = rows
+    for key, rows in load("runs/reframe_linf_cvx/aux_calib").items():
+        if key.split("__")[1] == "FC_SE_CS_DATA":
+            data[key] = rows
     if not data:
-        print("[calibration] runs/reframe_v9_cal not synced")
+        print("[calibration] aux_calib not synced")
         return
     label = {"FC_SE": "SG_SE", "FC_SE_CS_DATA": "SG_SE_CS"}
     delta_of = {"cal020": 0.2, "cal050": 0.5, "cal090": 0.9}
     pooled: dict = defaultdict(lambda: defaultdict(int))
     for key, rows in data.items():
-        state, method, setting = key.split("__")[:3]
+        state, method, tok = key.split("__")[:3]
+        setting = tok.split("_")[0]
         family = "H4" if state.startswith("H4") else "LiH"
         cell = pooled[(delta_of[setting], label[method], family)]
         for r in rows:
@@ -535,7 +611,10 @@ def calibration() -> None:
     for (delta, arm, family), c in sorted(pooled.items(), key=lambda kv: (kv[0][0], kv[0][2], kv[0][1] != "SG_SE_CS")):
         n = c["trials"]
         upper = lambda k: float(beta.ppf(0.975, k + 1, n - k)) if k < n else 1.0
-        tex.append(" & ".join([f"{delta:g}", family, TEX[arm], str(n), str(c["certified"]), f"{c['wrong']} ({100 * c['wrong'] / n:.2f}\\%)", f"{100 * upper(c['wrong']):.2f}",
+        fam_tex = r"H$_4$" if family == "H4" else family
+        n_s = f"{n:,}".replace(",", "{,}")
+        c_s = f"{c['certified']:,}".replace(",", "{,}")
+        tex.append(" & ".join([f"{delta:g}", fam_tex, TEX[arm], n_s, c_s, f"{c['wrong']} ({100 * c['wrong'] / n:.2f}\\%)", f"{100 * upper(c['wrong']):.2f}",
                                f"{c['miss']} ({100 * c['miss'] / n:.2f}\\%)", f"{100 * upper(c['miss']):.2f}", str(c["eliminated"])]) + r" \\")
         rows_csv.append([delta, family, arm, n, c["certified"], c["wrong"], f"{upper(c['wrong']):.4f}", c["miss"], f"{upper(c['miss']):.4f}", c["eliminated"], c["unresolved"]])
         FACTS[f"calibration.{delta:g}.{family}.{arm}"] = {"trials": n, "certified": c["certified"], "wrong": c["wrong"], "wrong_upper95": round(upper(c["wrong"]), 4),
@@ -550,20 +629,12 @@ def calibration() -> None:
 
 
 def oracle() -> None:
-    """JCTC round 5: bounds with the exact covariance of the true state (runs/reframe_v10_oracle: FC_SE_ORACLE and FC_SE_CS_ORACLE, same
-    intervals, certificate, floors and checkpoints as the matrix) against the data-only arms of the matrix.  'Learning' ratios: mean shots of the
-    data-only arm over those of its oracle (above one: knowing the covariance would save that factor).  'Gain': SG-SE over SG-SE-CS with measured
-    covariances (realized) and with the exact covariance (oracle).  The oracle arms are bounds on what a better covariance estimate could give to
-    this design program, not lower bounds on the shots of any procedure."""
-    data = load("runs/reframe_v10_oracle")
-    if not data:
-        print("[oracle] runs/reframe_v10_oracle not synced")
+    """JCTC round 5: bounds with exact covariance of true state (L_inf + convex)."""
+    orc = oracle_cells()
+    if not orc:
+        print("[oracle] aux_oracle not synced")
         return
     cells = matrix_cells()
-    orc: dict = defaultdict(dict)
-    for key, rows in data.items():
-        state, method, setting, _ = key.split("__")
-        orc[(state, setting)][{"FC_SE_ORACLE": "SG_SE_O", "FC_SE_CS_ORACLE": "SG_SE_CS_O"}[method]] = rows
     tex, rows_csv = [], []
     summary: dict = defaultdict(lambda: defaultdict(list))  # setting -> quantity -> [values]
     for setting in ("strict", "rho010"):
@@ -623,18 +694,19 @@ def oracle() -> None:
 
 
 def grouping() -> None:
-    base = load("runs/reframe_v2")
+    cells = matrix_cells()
     fam: dict = defaultdict(dict)
     for key, rows in load("runs/reframe_v2_grp").items():
         state, method, setting, family = key.split("__")
         fam[(state, family)][method] = rows
     label = {"qwc": "qubit-wise", "pivot": "pivot, as published", "pivot_merged": "pivot, merged"}
+    arm_of = {"FC_SE": "SG_SE", "FC_SE_CS_DATA": "SG_SE_CS"}
     tex, out = [], []
     for (state, family) in sorted(fam, key=lambda k: (state_key(k[0]), list(label).index(k[1]))):
         d = fam[(state, family)]
         line = [state_label(state), label[family], f"{d[next(iter(d))][0]['n_contexts']:,}".replace(",", "{,}")]
         for method in ("FC_SE", "FC_SE_CS_DATA"):  # SG_SE and the proposed SG_SE_CS (data-only); the prior arm is not part of this table
-            shared = base.get(f"{state}__{method}__rho010__nr")
+            shared = cells.get((state, "rho010"), {}).get(arm_of[method])
             if method in d and shared:
                 r = ratio(shots(d[method]), shots(shared))
                 flag = "" if certified(d[method]) >= 0.95 * len(d[method]) else r"$^\dagger$"
@@ -660,7 +732,17 @@ def grouping() -> None:
 
 
 if __name__ == "__main__":
-    parts = sys.argv[1:] or ["matrix", "cost", "growth", "traj", "grouping", "leaderout", "leaderout_traj", "rho_delta", "calibration", "oracle"]
+    argv = list(sys.argv[1:])
+    allow_legacy = "--allow-legacy-overwrite" in argv
+    if allow_legacy:
+        argv.remove("--allow-legacy-overwrite")
+    if not allow_legacy:
+        sys.exit(
+            "GUARD: reframe_summary.py reads pre-pruning runs/reframe_linf* archives and would overwrite unified\n"
+            "pruned tables owned by scripts/sync_pd_to_reports.py. Run scripts/sync_pd_to_reports.py instead, or\n"
+            "pass --allow-legacy-overwrite explicitly (e.g. for legacy calibration/trajectory/rho_delta tables)."
+        )
+    parts = argv or ["matrix", "cost", "growth", "traj", "grouping", "leaderout", "leaderout_traj", "rho_delta", "calibration", "oracle"]
     for p in parts:
         {"matrix": matrix, "cost": cost, "growth": growth, "traj": traj, "grouping": grouping, "leaderout": leaderout, "leaderout_traj": leaderout_traj, "rho_delta": rho_delta, "calibration": calibration, "oracle": oracle}[p]()
     facts_file = GEN / "gs_facts.json"

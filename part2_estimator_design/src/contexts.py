@@ -50,7 +50,7 @@ from symplectic import (
     xz_from_masks,
 )
 
-STRATEGIES = ("canonical", "mass", "random")
+STRATEGIES = ("canonical", "mass", "linf", "l2", "random")
 
 
 @dataclass
@@ -136,6 +136,29 @@ def coefficient_mass(problem, n_library: int) -> np.ndarray:
 
     matrix = gradient_matrix(problem, n_library)
     return np.asarray(abs(matrix).sum(axis=0)).ravel()
+
+
+def coefficient_linf(problem, n_library: int) -> np.ndarray:
+    """``max_i |A_il|`` for every library Pauli (zero for auxiliaries)."""
+    out = np.zeros(n_library, dtype=float)
+    index = {label: j for j, label in enumerate(problem.universal_support)}
+    for terms in problem.commutator_terms:
+        for label, coeff in terms.items():
+            j = index[label]
+            v = abs(float(coeff))
+            if v > out[j]:
+                out[j] = v
+    return out
+
+
+def coefficient_l2(problem, n_library: int) -> np.ndarray:
+    """``sqrt(sum_i A_il^2)`` for every library Pauli (zero for auxiliaries)."""
+    out = np.zeros(n_library, dtype=float)
+    index = {label: j for j, label in enumerate(problem.universal_support)}
+    for terms in problem.commutator_terms:
+        for label, coeff in terms.items():
+            out[index[label]] += float(coeff) ** 2
+    return np.sqrt(out)
 
 
 def qwc_groups(labels, *, weights: dict[str, float] | None = None) -> list[list[str]]:
@@ -255,6 +278,56 @@ def block_generators(labels, blocks, n_qubits: int) -> tuple[list[int], int]:
     return generators, rank
 
 
+def _qwc_weighted_generators(
+    home_members: np.ndarray,
+    codes: np.ndarray,
+    weights: np.ndarray,
+    n_qubits: int,
+) -> tuple[list[int], int, int]:
+    """Complete a QWC (1-qubit block) group to ``n_qubits`` single-qubit generators.
+
+    Every active qubit keeps its unique non-identity Pauli from ``home_members``.
+    Each idle qubit chooses ``X``, ``Y``, or ``Z`` greedily to maximize total
+    ``weights`` of compatible library Paulis containing that single-qubit letter
+    (ties: ``Z``, ``X``, ``Y``), strictly preserving 0 two-qubit gates.
+    """
+    pat = np.zeros(n_qubits, dtype=np.uint8)
+    for q in range(n_qubits):
+        nz = codes[home_members, q]
+        nz = nz[nz != 0]
+        if nz.size:
+            pat[q] = nz[0]
+    parent_rank = int(np.count_nonzero(pat))
+    compat = np.ones(codes.shape[0], dtype=bool)
+    for q in range(n_qubits):
+        if pat[q] != 0:
+            compat &= (codes[:, q] == 0) | (codes[:, q] == pat[q])
+    from_library = 0
+    for q in range(n_qubits):
+        if pat[q] != 0:
+            continue
+        col = codes[:, q]
+        best_c = 2  # canonical Z tie-break
+        best_w = -1.0
+        for c in (2, 1, 3):  # Z, X, Y
+            w_c = float(weights[compat & (col == c)].sum())
+            if w_c > best_w:
+                best_w = w_c
+                best_c = c
+        pat[q] = best_c
+        if best_w > 0.0:
+            from_library += 1
+        compat &= (col == 0) | (col == best_c)
+    generators: list[int] = []
+    for q in range(n_qubits):
+        xv = np.zeros(n_qubits, dtype=bool)
+        zv = np.zeros(n_qubits, dtype=bool)
+        xv[q] = pat[q] in (1, 3)
+        zv[q] = pat[q] in (2, 3)
+        generators.append(int(pack(*masks_from_xz(xv, zv), n_qubits)[0]))
+    return generators, parent_rank, from_library
+
+
 def build_context_library(
     problem,
     strategy: str = "canonical",
@@ -277,8 +350,9 @@ def build_context_library(
     """
     if strategy not in STRATEGIES:
         raise ValueError(f"strategy must be one of {STRATEGIES}")
-    if blocks is not None and strategy != "canonical":
-        raise ValueError("block-wise contexts use the canonical completion (a library-ordered one would couple blocks)")
+    is_single_qubit_blocks = blocks is not None and all(len(b) == 1 for b in blocks)
+    if blocks is not None and strategy != "canonical" and not (is_single_qubit_blocks and strategy in ("linf", "mass", "l2")):
+        raise ValueError("block-wise contexts use the canonical completion (except 1-qubit QWC with linf/mass/l2)")
     extra_groups = [list(g) for g in extra_groups]
     auxiliary_labels = list(auxiliary_labels) + [p for g in extra_groups for p in g]
     labels, n_required = library_labels(problem, auxiliary_labels)
@@ -295,12 +369,26 @@ def build_context_library(
     groups = groups + extra_groups
 
     preference = None
+    qwc_weights = None
     if strategy == "mass":
         mass = coefficient_mass(problem, len(labels))
         order = np.lexsort((np.arange(len(labels)), -mass))
         preference = packed[order]
+        qwc_weights = mass
+    elif strategy == "linf":
+        linf = coefficient_linf(problem, len(labels))
+        order = np.lexsort((np.arange(len(labels)), -linf))
+        preference = packed[order]
+        qwc_weights = linf
+    elif strategy == "l2":
+        l2 = coefficient_l2(problem, len(labels))
+        order = np.lexsort((np.arange(len(labels)), -l2))
+        preference = packed[order]
+        qwc_weights = l2
     elif strategy == "random":
         preference = packed[np.random.default_rng(seed).permutation(len(labels))]
+
+    qwc_codes = (x.astype(np.uint8) + 2 * z.astype(np.uint8)) if (is_single_qubit_blocks and qwc_weights is not None) else None
 
     contexts = []
     for alpha, group in enumerate(groups):
@@ -310,6 +398,8 @@ def build_context_library(
             generators = [int(vectors[p]) for p in independent_subset(vectors)]
             parent_rank = len(generators)
             generators, from_library = complete_generators(generators, n, preference)
+        elif qwc_codes is not None:
+            generators, parent_rank, from_library = _qwc_weighted_generators(home_members, qwc_codes, qwc_weights, n)
         else:
             generators, parent_rank = block_generators(group, blocks, n)
             from_library = 0

@@ -26,6 +26,8 @@ every Part I number is reproduced exactly.
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from part1_bridge import allocate_context_shots
@@ -41,13 +43,71 @@ def reconstruction_variances(squared: np.ndarray, shots: np.ndarray) -> np.ndarr
     return variances
 
 
+def _logsumexp(a: np.ndarray, axis: int) -> np.ndarray:
+    m = np.max(a, axis=axis, keepdims=True)
+    finite = np.isfinite(m)
+    m_safe = np.where(finite, m, 0.0)
+    s = np.sum(np.exp(a - m_safe), axis=axis, keepdims=True)
+    tiny = np.finfo(float).tiny
+    out = np.where(finite & (s > 0.0), m_safe + np.log(np.maximum(s, tiny)), -np.inf)
+    return np.squeeze(out, axis=axis)
+
+
+def _allocate_logspace_fallback(sigmas: np.ndarray, epsilon: float) -> np.ndarray:
+    """Underflow-proof multiplicative dual ascent in log-space for extreme dynamic-range sigmas."""
+    abs_s = np.abs(sigmas)
+    binding = (abs_s > 0.0).any(axis=1)
+    if not binding.any():
+        return np.zeros(sigmas.shape[1], dtype=float)
+    s_bind = abs_s[binding]
+    n_rows, n_ctx = s_bind.shape
+    needed_ctx = (s_bind > 0.0).any(axis=0)
+    if not needed_ctx.any():
+        return np.zeros(n_ctx, dtype=float)
+    s_act = s_bind[:, needed_ctx]
+    with np.errstate(divide="ignore"):
+        log_sq = np.where(s_act > 0.0, 2.0 * np.log(s_act), -np.inf)
+    log_mult = np.zeros(n_rows, dtype=float)
+
+    for _ in range(3000):
+        log_sh = 0.5 * _logsumexp(log_mult[:, None] + log_sq, axis=0)
+        log_v = _logsumexp(log_sq - log_sh[None, :], axis=1)
+        log_vmax = float(np.max(log_v))
+        next_log_mult = log_mult + 0.5 * (log_v - log_vmax)
+        next_log_mult -= float(np.max(next_log_mult))
+        next_log_mult = np.maximum(next_log_mult, -400.0)
+        if float(np.max(np.abs(next_log_mult - log_mult))) < 1e-11:
+            log_mult = next_log_mult
+            break
+        log_mult = next_log_mult
+
+    log_sh = 0.5 * _logsumexp(log_mult[:, None] + log_sq, axis=0)
+    log_v = _logsumexp(log_sq - log_sh[None, :], axis=1)
+    log_scale = float(np.max(log_v)) - 2.0 * math.log(epsilon)
+    log_shots_act = log_sh + log_scale
+    min_log = math.log(np.finfo(float).tiny) + 10.0  # ~ -698 -> exp ~ 1e-303 > 0
+    shots = np.zeros(n_ctx, dtype=float)
+    shots[needed_ctx] = np.exp(np.maximum(log_shots_act, min_log))
+    sq = s_bind ** 2
+    v = reconstruction_variances(sq, shots)
+    if not np.isfinite(v).all():
+        raise ValueError("allocation leaves a gradient unmeasured")
+    scale = float(np.max(v)) / (epsilon ** 2)
+    if scale > 1.0:
+        shots *= scale
+    return shots
+
+
 def allocate(
     sigmas: np.ndarray, epsilon: float, lower: np.ndarray | None = None, **kwargs
 ) -> np.ndarray:
     """Cheapest allocation meeting ``epsilon`` for every row, above ``lower``."""
     sigmas = np.atleast_2d(np.asarray(sigmas, dtype=float))
     if lower is None or not np.any(lower > 0):
-        return allocate_context_shots(sigmas, epsilon)
+        try:
+            return allocate_context_shots(sigmas, epsilon)
+        except ValueError:
+            return _allocate_logspace_fallback(sigmas, epsilon)
     return allocate_topup(sigmas, epsilon, lower, **kwargs)
 
 

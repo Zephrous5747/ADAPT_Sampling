@@ -545,35 +545,46 @@ class DesignSet:
         dual_steps: int = 20,
         patience: int = 8,
         rtol: float = 1e-7,
+        split_mode: str = "unconstrained",
+        floor: int | None = None,
     ) -> JointSolution:
         """Jointly optimal designs and shots for ``arms`` (saddle form, see above).
 
-        The smoothing starts at ``delta = 0.3`` of the typical context norm and
-        shrinks by 0.3 per outer iteration to ``1e-7`` of it.  Starting sharp
-        instead leaves L-BFGS on an effectively non-smooth objective and it stalls
-        (3% above the optimum on H4 side 1.0 HF); the continuation reaches the
-        optimum of an independent smoothed solve to six digits.  Each outer
-        iteration takes ``dual_steps`` multiplier steps at the new design: one
-        step per iteration converges the multipliers of a many-arm problem only
-        slowly (84 iterations and 167 s on all 26 H4 arms), twenty reach the same
-        cost to 0.1% in about 4 s.  After the schedule ends the iteration continues
-        until the exact cost has not improved by ``rtol`` for ``patience`` outer
-        iterations.
-
-        The designs of the arms are left at the best point found, measured by the
-        exact allocation cost; the returned shots are that allocation.
+        ``split_mode``: ``"unconstrained"`` (default, signed splitting ``sum_a x_{i,a,j} = a_{i,j}``)
+        or ``"convex"`` (convex-combination softmax splitting ``0 <= x_{i,a,j}/a_{i,j} <= 1``,
+        conserving ``sum_a ||x_{i,a}||_1 == ||a_i||_1`` exactly so empirical-Bernstein range bounds
+        never inflate).  When ``floor`` is given, iterate selection minimises the floor-rounded
+        total shot count over all used contexts rather than continuous ``shots.sum()``.
         """
+        if split_mode not in ("unconstrained", "convex"):
+            raise ValueError(f"split_mode must be 'unconstrained' or 'convex', got {split_mode!r}")
         arms = list(arms)
-        stack = _Stack(self.problems, arms, self.n_contexts)
+        stack = _Stack(self.problems, arms, self.n_contexts) if split_mode == "unconstrained" else _ConvexStack(self.problems, arms, self.n_contexts)
         committed = np.zeros(self.n_contexts) if lower is None else np.asarray(lower, float)
         target = epsilon ** 2
 
+        def _objective(shots: np.ndarray) -> float:
+            if floor is None:
+                return float(shots.sum())
+            used = shots > 1e-9
+            for p in stack.problems:
+                if p.n_coordinates:
+                    used[p.coord_ctx[p.x != 0.0]] = True
+            if not used.any():
+                return 0.0
+            return float(np.maximum(floor, np.ceil(shots[used] - 1e-9)).sum())
+
         def exact(y: np.ndarray) -> tuple[float, np.ndarray]:
             stack.set_designs(y)
-            shots = allocate(self.sigmas(arms), epsilon, lower)
-            return float(shots.sum()), shots
+            if split_mode == "convex":
+                stack.prune_and_renormalize(None, weight_tol=1e-4)
+            try:
+                shots = allocate(self.sigmas(arms), epsilon, lower)
+            except ValueError:
+                return float("inf"), np.zeros(self.n_contexts)
+            return _objective(shots), shots
 
-        y = np.zeros(stack.n_vars)
+        y = stack.initial_point()
         best_total, best_shots = exact(y)
         best_y = y.copy()
         history = [best_total]
@@ -603,6 +614,32 @@ class DesignSet:
                 if stall >= patience:
                     break
         stack.set_designs(best_y)
+        if split_mode == "convex":
+            stack.prune_and_renormalize(None, weight_tol=1e-4)
+            for _ in range(3):
+                had_zero = any((best_shots[p.coord_ctx[p.x != 0.0]] <= 0.0).any() for p in stack.problems)
+                saved_xs = [p.x.copy() for p in stack.problems]
+                pruned = stack.prune_and_renormalize(best_shots, weight_tol=1e-4)
+                if not pruned and not had_zero:
+                    break
+                try:
+                    cand_shots = allocate(self.sigmas(arms), epsilon, lower)
+                except ValueError:
+                    for p, sx in zip(stack.problems, saved_xs):
+                        p.x = sx
+                    break
+                cand_total = _objective(cand_shots)
+                cand_has_zero = any((cand_shots[p.coord_ctx[p.x != 0.0]] <= 0.0).any() for p in stack.problems)
+                if (had_zero and not cand_has_zero) or (not cand_has_zero and cand_total <= best_total):
+                    best_shots = cand_shots
+                    best_total = cand_total
+                else:
+                    for p, sx in zip(stack.problems, saved_xs):
+                        p.x = sx
+                    break
+                if not any((best_shots[p.coord_ctx[p.x != 0.0]] <= 0.0).any() for p in stack.problems):
+                    if not pruned:
+                        break
         return JointSolution(best_shots, best_total, outer, history)
 
     def max_constraint_residual(self) -> float:
@@ -688,6 +725,9 @@ class _Stack:
         self.coord_arm = np.concatenate(coord_arm)
         self.coord_ctx = np.concatenate(coord_ctx)
 
+    def initial_point(self) -> np.ndarray:
+        return np.zeros(self.n_vars)
+
     def designs(self, y: np.ndarray) -> np.ndarray:
         return self.x_start + self.N @ y
 
@@ -757,6 +797,187 @@ class _Stack:
         result = scipy.optimize.minimize(
             objective,
             y,
+            jac=True,
+            method="L-BFGS-B",
+            options={"maxiter": max_iterations, "maxcor": 10, "ftol": 1e-15, "gtol": 1e-12},
+        )
+        return result.x
+
+
+class _ConvexStack:
+    """Convex-combination softmax splitting: ``x_{i,a,j} = a_{i,j} * softmax_a(z_{i,a,j})``.
+
+    Forces ``0 <= x_{i,a,j} / a_{i,j} <= 1`` for every Pauli string, strictly conserving
+    ``sum_a ||x_{i,a}||_1 == ||a_i||_1`` and forbidding opposite-sign (ghost-like) overshooting
+    that can inflate finite-sample empirical-Bernstein range bounds.
+    """
+
+    def __init__(self, problems: Sequence[FragmentProblem], arms: Sequence[int], n_contexts: int):
+        self.problems = [problems[i] for i in arms]
+        self.n_contexts = n_contexts
+        self.B = sp.block_diag([p._block_matrix for p in self.problems], format="csr")
+        frag_starts, frag_ctx, frag_arm, coord_arm, coord_ctx = [], [], [], [], []
+        self.offsets_x = [0]
+        g_coords, g_starts, g_targets, z0_list = [], [], [], []
+        off = 0
+        for a, p in enumerate(self.problems):
+            frag_starts.append(p.ctx_ptr[:-1] + off)
+            frag_ctx.append(p.ctx_ids)
+            frag_arm.append(np.full(p.ctx_ids.size, a))
+            coord_arm.append(np.full(p.n_coordinates, a))
+            coord_ctx.append(p.ctx_ids[p.coord_block])
+            for idx_p, (coords, tgt) in enumerate(zip(p.pauli_coords, p.pauli_target)):
+                g_starts.append(len(g_coords))
+                g_coords.extend((coords + off).tolist())
+                g_targets.append(float(tgt))
+                ref_c = int(p.reference[idx_p])
+                for c in coords.tolist():
+                    z0_list.append(2.0 if c == ref_c else 0.0)
+            off += p.n_coordinates
+            self.offsets_x.append(off)
+        self.offsets_x = np.array(self.offsets_x)
+        self.z0 = np.array(z0_list, dtype=float)
+        self.n_vars = int(self.z0.size)
+        self.frag_starts = np.concatenate(frag_starts) if frag_starts else np.zeros(0, int)
+        self.frag_ctx = np.concatenate(frag_ctx) if frag_ctx else np.zeros(0, int)
+        self.frag_arm = np.concatenate(frag_arm) if frag_arm else np.zeros(0, int)
+        self.coord_arm = np.concatenate(coord_arm) if coord_arm else np.zeros(0, int)
+        self.coord_ctx = np.concatenate(coord_ctx) if coord_ctx else np.zeros(0, int)
+        self.g_coords = np.array(g_coords, dtype=np.int64)
+        self.g_starts = np.array(g_starts, dtype=np.int64)
+        self.g_lens = np.diff(np.append(self.g_starts, len(g_coords)))
+        self.g_of_pos = np.repeat(np.arange(len(g_starts)), self.g_lens) if g_starts else np.zeros(0, int)
+        self.g_targets = np.array(g_targets, dtype=float)
+        self.pos_targets = self.g_targets[self.g_of_pos] if g_starts else np.zeros(0, float)
+        self.inv_perm = np.argsort(self.g_coords) if g_coords else np.zeros(0, int)
+        # Only optimize if at least one Pauli has >= 2 covering contexts
+        if not (self.g_lens > 1).any():
+            self.n_vars = 0
+
+    def initial_point(self) -> np.ndarray:
+        return self.z0.copy()
+
+    def _x_and_w(self, z: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        z_max = np.maximum.reduceat(z, self.g_starts)
+        ez = np.exp(z - z_max[self.g_of_pos])
+        denom = np.add.reduceat(ez, self.g_starts)
+        w = ez / denom[self.g_of_pos]
+        x_g = self.pos_targets * w
+        return x_g[self.inv_perm], w, x_g
+
+    def set_designs(self, z: np.ndarray) -> None:
+        if z.size == 0:
+            return
+        x, _, _ = self._x_and_w(z)
+        for a, p in enumerate(self.problems):
+            p.x = x[self.offsets_x[a] : self.offsets_x[a + 1]].copy()
+
+    def prune_and_renormalize(
+        self, shots: np.ndarray | None = None, *, weight_tol: float = 1e-4, shot_tol: float = 1e-9
+    ) -> bool:
+        """Zero out negligible softmax tails and (optionally) zero-shot contexts, then renormalize each Pauli's
+        simplex weights onto its surviving contexts so ``0 <= x_{i,a,j}/a_{i,j} <= 1``,
+        ``sum_a x_{i,a,j} == a_{i,j}``, and no nonzero weight sits on a zero-shot context.
+        Returns True if any coordinate was zeroed.
+        """
+        changed = False
+        for p in self.problems:
+            if p.n_coordinates == 0:
+                continue
+            tgt = p.pauli_target[p._pauli_of]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                w = np.where(tgt != 0.0, p.x / tgt, 0.0)
+            if shots is None:
+                drop = (w > 0.0) & (w < weight_tol)
+            else:
+                drop = (w > 0.0) & ((w < weight_tol) | (shots[p.coord_ctx] <= shot_tol))
+            if not drop.any():
+                continue
+            w_new = np.where(drop, 0.0, w)
+            denom = np.bincount(p._pauli_of, weights=w_new, minlength=p.pauli_ids.size)
+            # Guard any Pauli whose covering contexts were all dropped: keep its best single context
+            empty = np.flatnonzero((p.pauli_target != 0.0) & (denom <= 0.0))
+            if empty.size:
+                for pi in empty.tolist():
+                    coords = p.pauli_coords[pi]
+                    if shots is not None:
+                        live = coords[shots[p.coord_ctx[coords]] > shot_tol]
+                        pool = live if live.size else coords
+                    else:
+                        pool = coords
+                    best_c = int(pool[np.argmax(w[pool])])
+                    w_new[best_c] = 1.0
+                denom = np.bincount(p._pauli_of, weights=w_new, minlength=p.pauli_ids.size)
+            safe = denom[p._pauli_of] > 0.0
+            w_norm = np.where(safe, w_new / np.where(safe, denom[p._pauli_of], 1.0), 0.0)
+            x_new = np.where(w_norm > 0.0, tgt * w_norm, 0.0)
+            if not np.array_equal(x_new != 0.0, p.x != 0.0):
+                changed = True
+            p.x = x_new
+        return changed
+
+    def fragment_moments(self, z: np.ndarray) -> np.ndarray:
+        x, _, _ = self._x_and_w(z)
+        return np.maximum(np.add.reduceat(x * (self.B @ x), self.frag_starts), 0.0)
+
+    def _context_load(self, q: np.ndarray, multipliers: np.ndarray) -> np.ndarray:
+        return np.bincount(
+            self.frag_ctx, weights=multipliers[self.frag_arm] * q, minlength=self.n_contexts
+        )
+
+    def initial_multipliers(self, q: np.ndarray, target: float) -> np.ndarray:
+        per_arm = np.bincount(self.frag_arm, weights=np.sqrt(q), minlength=len(self.problems))
+        return np.maximum(per_arm ** 2, 1e-300) / target ** 2 / len(self.problems)
+
+    def dual_step(
+        self, q: np.ndarray, multipliers: np.ndarray, committed: np.ndarray, target: float
+    ) -> np.ndarray:
+        shots = np.maximum(committed, np.sqrt(self._context_load(q, multipliers)))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            ratio = np.where(shots[self.frag_ctx] > 0, q / shots[self.frag_ctx], 0.0)
+        variances = np.bincount(self.frag_arm, weights=ratio, minlength=len(self.problems))
+        factor = np.where(variances > 0, variances / target, 1.0)
+        return np.clip(multipliers * np.sqrt(factor), 1e-300, 1e300)
+
+    def inner(
+        self,
+        z: np.ndarray,
+        multipliers: np.ndarray,
+        committed: np.ndarray,
+        relative_delta: float,
+        max_iterations: int,
+    ) -> np.ndarray:
+        import scipy.optimize
+
+        load = self._context_load(self.fragment_moments(z), multipliers)
+        scale_q = float(load[load > 0].mean()) if (load > 0).any() else 1.0
+        delta_sq = (relative_delta ** 2) * scale_q
+        weights = multipliers[self.coord_arm]
+        reference = None
+
+        def objective(zv: np.ndarray):
+            nonlocal reference
+            xv, wv, xgv = self._x_and_w(zv)
+            Bx = self.B @ xv
+            qv = np.maximum(np.add.reduceat(xv * Bx, self.frag_starts), 0.0)
+            Q = self._context_load(qv, multipliers) + delta_sq
+            root = np.sqrt(Q)
+            n = np.maximum(committed, root)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                h = np.where(root >= committed, 2.0 * root, committed + Q / np.where(committed > 0, committed, 1.0))
+            value = float(h.sum())
+            gx = 2.0 * weights * Bx / n[self.coord_ctx]
+            gx_g = gx[self.g_coords]
+            x_gx = xgv * gx_g
+            g_dot = np.add.reduceat(x_gx, self.g_starts)
+            gz = x_gx - wv * g_dot[self.g_of_pos]
+            if reference is None:
+                reference = max(value, 1e-300)
+            return value / reference, gz / reference
+
+        result = scipy.optimize.minimize(
+            objective,
+            z,
             jac=True,
             method="L-BFGS-B",
             options={"maxiter": max_iterations, "maxcor": 10, "ftol": 1e-15, "gtol": 1e-12},

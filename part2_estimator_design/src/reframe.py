@@ -46,7 +46,8 @@ T_MULT = 8.0
 MAX_ROUNDS = 30
 CONFLICT_TOLERANCE = 1e-12
 TIE_TOLERANCE = 1e-10
-METHODS = ("FC_FULL", "FC_SE", "FC_SE_CS", "FC_SE_CS_DATA", "FC_SE_ORACLE", "FC_SE_CS_ORACLE")
+METHODS = ("FC_FULL", "FC_SE", "FC_SE_PRIOR", "FC_SE_ALT", "FC_SE_ALT_PRIOR", "FC_SE_FW", "FC_SE_FW_PRIOR", "FC_SE_CS", "FC_SE_CS_DATA", "FC_SE_ORACLE", "FC_SE_CS_ORACLE")
+PRIOR_METHODS = ("FC_SE_CS", "FC_SE_PRIOR", "FC_SE_ALT_PRIOR", "FC_SE_FW_PRIOR")
 ORACLE_METHODS = ("FC_SE_ORACLE", "FC_SE_CS_ORACLE")  # JCTC round 5: designs with the exact covariance of the true state (a bound, not a method)
 
 DEVIATIONS = (
@@ -63,8 +64,11 @@ def epsilon_round(r: int) -> float:
     return (5.0 - 0.4 * r) * EPS_BASE if r <= 10 else EPS_BASE * 2.0 ** (-(r - 10))
 
 
-def rounded_total(plan: np.ndarray, floor: int = FLOOR) -> int:
+def rounded_total(plan: np.ndarray, floor: int = FLOOR, used_contexts=None) -> int:
     positive = plan > 1e-9
+    if used_contexts is not None and len(used_contexts):
+        positive = positive.copy()
+        positive[list(used_contexts)] = True
     return int(np.maximum(floor, np.ceil(plan[positive] - 1e-9)).sum())
 
 
@@ -238,7 +242,8 @@ class ReframeSelector:
     def _fixed_designs(self, requested):
         return {i: self.x0[i] for i in requested}
 
-    def _plan(self, method: str, requested: list[int], epsilon: float, covariance: DesignCovariance, stats: dict):
+    def _plan(self, method: str, requested: list[int], epsilon: float, covariance: DesignCovariance, stats: dict,
+              split_mode: str = "unconstrained"):
         """Designs (arm -> fragments), unrounded plan, rounded cost and the choice made."""
         clock = time.perf_counter()
         sigmas = np.zeros((len(requested), self.n_contexts))
@@ -246,10 +251,144 @@ class ReframeSelector:
             for a, p, x in self.x0[i]:
                 sigmas[row, a] = math.sqrt(max(float(x @ covariance(a, p) @ x), 0.0))
         fixed_plan = allocate(sigmas, epsilon)
-        fixed_cost = rounded_total(fixed_plan, self.floor)
+        fixed_used = {a for i in requested for a, _, _ in self.x0[i]}
+        fixed_cost = rounded_total(fixed_plan, self.floor, fixed_used)
         stats["plan_seconds"] += time.perf_counter() - clock
         designs, plan, cost, choice = self._fixed_designs(requested), fixed_plan, fixed_cost, "fixed"
-        if method in ("FC_SE_CS", "FC_SE_CS_DATA", "FC_SE_CS_ORACLE"):
+        if method in ("FC_SE_ALT", "FC_SE_ALT_PRIOR", "FC_SE_FW", "FC_SE_FW_PRIOR"):
+            clock = time.perf_counter()
+            use_fw = method in ("FC_SE_FW", "FC_SE_FW_PRIOR")
+            problems = self._split_problems()
+            req_probs = [problems[i] for i in requested]
+            for p in req_probs:
+                p.update_blocks(covariance)
+
+            def _eval_fast():
+                sig = np.zeros((len(req_probs), self.n_contexts))
+                used = set()
+                bx_list = []
+                for row, p in enumerate(req_probs):
+                    bx = p._block_matrix @ p.x
+                    bx_list.append(bx)
+                    q_frag = np.maximum(np.add.reduceat(p.x * bx, p.ctx_ptr[:-1]), 0.0)
+                    sig[row, p.ctx_ids] = np.sqrt(q_frag)
+                    if p.n_coordinates:
+                        used.update(int(a) for a in np.unique(p.coord_ctx[p.x != 0.0]))
+                n_plan = allocate(sig, epsilon)
+                return n_plan, rounded_total(n_plan, self.floor, used), bx_list
+
+            def _prune_simplex(p, w_raw: np.ndarray, score_ctx: np.ndarray) -> np.ndarray:
+                denom = np.bincount(p._pauli_of, weights=w_raw, minlength=p.pauli_ids.size)
+                d_coord = denom[p._pauli_of]
+                w_pruned = np.where((d_coord > 0.0) & (w_raw >= 1e-4 * d_coord), w_raw, 0.0)
+                denom2 = np.bincount(p._pauli_of, weights=w_pruned, minlength=p.pauli_ids.size)
+                empty = np.flatnonzero((p.pauli_target != 0.0) & (denom2 <= 0.0))
+                if empty.size:
+                    for pi in empty.tolist():
+                        coords = p.pauli_coords[pi]
+                        best_c = int(coords[np.argmax(score_ctx[p.coord_ctx[coords]])])
+                        w_pruned[best_c] = 1.0
+                    denom2 = np.bincount(p._pauli_of, weights=w_pruned, minlength=p.pauli_ids.size)
+                d2 = denom2[p._pauli_of]
+                safe = d2 > 0.0
+                return np.where(safe, p.pauli_target[p._pauli_of] * w_pruned / np.where(safe, d2, 1.0), 0.0)
+
+            best_cost, best_plan, best_xs = fixed_cost, None, None
+            # Dual-start: home x^0 initialization (avoids late-round context pollution) and uniform 1/m_p
+            for init_mode in ("home", "uniform"):
+                for p in req_probs:
+                    if init_mode == "home":
+                        p.x = np.zeros(p.n_coordinates)
+                        p.x[p.reference] = p.pauli_target
+                    else:
+                        m_p = np.bincount(p._pauli_of, minlength=p.pauli_ids.size).astype(float)
+                        p.x = p.pauli_target[p._pauli_of] / m_p[p._pauli_of]
+                n_cur, c_cur, bx_cur = _eval_fast()
+                prev_cont = None
+                stall = 0
+                for _ in range(15):
+                    if c_cur < best_cost and all(not (n_cur[p.coord_ctx[p.x != 0.0]] <= 0.0).any() for p in req_probs):
+                        best_cost, best_plan, best_xs = c_cur, n_cur.copy(), [p.x.copy() for p in req_probs]
+                    cont_cur = float(n_cur.sum())
+                    if prev_cont is not None and abs(cont_cur - prev_cont) <= 1e-4 * max(1.0, prev_cont):
+                        stall += 1
+                        if stall >= 2:
+                            break
+                    else:
+                        stall = 0
+                    prev_cont = cont_cur
+                    for p, bx in zip(req_probs, bx_cur):
+                        if p.n_coordinates == 0:
+                            continue
+                        if not use_fw:
+                            w_raw = np.where(n_cur[p.coord_ctx] > 1e-9, n_cur[p.coord_ctx], 0.0)
+                            p.x = _prune_simplex(p, w_raw, n_cur)
+                        else:
+                            # Vectorized per-generator covariance-aware Frank-Wolfe simplex steps using Bx = Sigma @ x
+                            # Mask zero-shot contexts to +inf so dead contexts never trap argmin with inv_n=1e12.
+                            funded = n_cur[p.coord_ctx] > 1e-9
+                            inv_n = np.where(funded, 1.0 / np.where(funded, n_cur[p.coord_ctx], 1.0), 0.0)
+                            tgt = p.pauli_target[p._pauli_of]
+                            order = getattr(p, "_fw_order", None)
+                            if order is None:
+                                order = np.argsort(p._pauli_of, kind="stable")
+                                p._fw_order = order
+                                p._fw_pord = p._pauli_of[order]
+                                p._fw_starts = np.searchsorted(p._fw_pord, np.arange(p.pauli_ids.size))
+                            p_ord = p._fw_pord
+                            starts = p._fw_starts
+                            n_ord = order.size
+                            idx_seq = np.arange(n_ord, dtype=np.int64)
+                            x_work = p.x.copy()
+                            bx_work = bx.copy()
+                            for _ in range(3):
+                                grad_w = np.where(funded, tgt * bx_work * inv_n, np.inf)
+                                g_ord = grad_w[order]
+                                g_min = np.minimum.reduceat(g_ord, starts)
+                                is_min = g_ord == g_min[p_ord]
+                                best_pos = np.minimum.reduceat(np.where(is_min, idx_seq, n_ord), starts)
+                                finite_p = np.isfinite(g_min)
+                                best_coords = order[np.minimum(best_pos, n_ord - 1)]
+                                if not finite_p.all():
+                                    for pi in np.flatnonzero(~finite_p).tolist():
+                                        coords = p.pauli_coords[pi]
+                                        best_coords[pi] = int(coords[int(np.argmax(n_cur[p.coord_ctx[coords]]))])
+                                v_x = np.zeros(p.n_coordinates, dtype=float)
+                                v_x[best_coords] = p.pauli_target
+                                d = v_x - x_work
+                                bd = p._block_matrix @ d
+                                num = float(np.sum((d * bx_work) * inv_n))
+                                den = float(np.sum((d * bd) * inv_n))
+                                gamma = float(np.clip(-num / den, 0.0, 1.0)) if den > 1e-30 else 0.0
+                                if gamma <= 1e-12:
+                                    break
+                                x_work = x_work + gamma * d
+                                bx_work = bx_work + gamma * bd
+                            with np.errstate(divide="ignore", invalid="ignore"):
+                                w_new = np.where(tgt != 0.0, np.clip(x_work / tgt, 0.0, 1.0), 0.0)
+                            p.x = _prune_simplex(p, w_new, n_cur)
+                    n_cur, c_cur, bx_cur = _eval_fast()
+                if c_cur < best_cost and all(not (n_cur[p.coord_ctx[p.x != 0.0]] <= 0.0).any() for p in req_probs):
+                    best_cost, best_plan, best_xs = c_cur, n_cur.copy(), [p.x.copy() for p in req_probs]
+            candidate = {}
+            valid = best_plan is not None
+            if valid:
+                for i, p, x_vec in zip(requested, req_probs, best_xs):
+                    p.x = x_vec
+                    keep = p.x != 0.0
+                    ctx, pauli, x = p.coord_ctx[keep], p.coord_pauli[keep], p.x[keep]
+                    if p.constraint_residual() > 1e-9 * max(1.0, float(np.abs(p.pauli_target).max(initial=1.0))):
+                        valid = False
+                        break
+                    fragments = []
+                    for a in np.unique(ctx):
+                        chosen = ctx == a
+                        fragments.append((int(a), pauli[chosen].copy(), x[chosen].copy()))
+                    candidate[i] = fragments
+            stats["solve_seconds"] += time.perf_counter() - clock
+            if valid and best_plan is not None and best_cost < fixed_cost:
+                designs, plan, cost, choice = candidate, best_plan, best_cost, "optimized"
+        elif method in ("FC_SE_CS", "FC_SE_CS_DATA", "FC_SE_CS_ORACLE"):
             clock = time.perf_counter()
             problems = self._split_problems()
             for i in requested:
@@ -257,8 +396,9 @@ class ReframeSelector:
                 p.x = np.zeros(p.n_coordinates)
                 p.x[p.reference] = p.pauli_target
                 p.update_blocks(covariance)
-            solution = DesignSet(problems, self.n_contexts).solve(requested, epsilon)
-            optimized_cost = rounded_total(solution.shots, self.floor)
+            solution = DesignSet(problems, self.n_contexts).solve(
+                requested, epsilon, split_mode=split_mode, floor=self.floor
+            )
             candidate = {}
             valid = True
             for i in requested:
@@ -273,9 +413,11 @@ class ReframeSelector:
                     chosen = ctx == a
                     fragments.append((int(a), pauli[chosen].copy(), x[chosen].copy()))
                 candidate[i] = fragments
+            cand_used = {a for fragments in candidate.values() for a, _, _ in fragments}
+            optimized_cost = rounded_total(solution.shots, self.floor, cand_used)
             stats["solve_seconds"] += time.perf_counter() - clock
-            if valid and any(solution.shots[a] <= 1e-9 for fragments in candidate.values() for a, _, _ in fragments):
-                valid = False  # a context carries weight but the plan gives it no shots
+            if valid and any(solution.shots[a] <= 0.0 for a in cand_used):
+                valid = False  # a context carries weight but the plan gives it zero shots
             if valid and optimized_cost < fixed_cost:
                 designs, plan, cost, choice = candidate, solution.shots, optimized_cost, "optimized"
             elif not valid:
@@ -304,7 +446,8 @@ class ReframeSelector:
 
     def run(self, rng: np.random.Generator, method: str, rho: float, delta: float, schedule: str = "literal", *,
             restart_ratio: float = 1.0, batch_fix: bool = False, full_dominance: bool = False, growth: float = 2.0,
-            leader_out: bool = False, floor: int = FLOOR) -> dict:
+            leader_out: bool = False, floor: int = FLOOR, split_mode: str = "unconstrained",
+            prune_dead: bool = False) -> dict:
         """``leader_out`` (task T25): the relative certificate compares the leader's lower bound with the largest upper bound of the OTHER
         survivors, L_k >= (1 - rho) max_{i != k} U_i, instead of the maximum over all survivors including k (GS-1.0 as run so far).  Both
         certify the rho-good event; the default form also needs the leader's own half-width to shrink to rho / (2 - rho) of |g_k|.
@@ -323,7 +466,7 @@ class ReframeSelector:
         self.floor = int(floor)
         started = time.perf_counter()
         full = method == "FC_FULL"
-        sparse_prior = self.prior if method in ("FC_SE_CS",) else None
+        sparse_prior = self.prior if method in PRIOR_METHODS else None
         counts = Counts(self.n_contexts)  # all blocks (design covariance, historical bound)
         if method in ORACLE_METHODS:
             if self.truth_moments is None:
@@ -342,7 +485,8 @@ class ReframeSelector:
         record = {"schedule": schedule, "status": None, "selected_index": None, "block_shots": [], "design_choices": [], "blocks": [],
                   "block_failures": 0, "history_failures": 0, "maximizer_eliminated": False, "checkpoints": 0,
                   "fallback_designs": 0, "rounds_reached": 1, "restart_ratio": restart_ratio, "batch_fix": batch_fix,
-                  "full_dominance": full_dominance, "growth": growth, "leader_out": leader_out, "floor": self.floor}
+                  "full_dominance": full_dominance, "growth": growth, "leader_out": leader_out, "floor": self.floor,
+                  "split_mode": split_mode, "prune_dead": prune_dead}
         stats = {"plan_seconds": 0.0, "solve_seconds": 0.0, "sample_seconds": 0.0, "interval_seconds": 0.0}
         if not self.candidates:
             record.update(status="stationary", selected_index=None)
@@ -388,11 +532,12 @@ class ReframeSelector:
             record["rounds_reached"] = r
             epsilon = epsilon_round(r)
             threshold = T_MULT * epsilon
-            designs, plan, cost, choice = self._plan(method, requested, epsilon, covariance, stats)
+            designs, plan, cost, choice = self._plan(method, requested, epsilon, covariance, stats, split_mode=split_mode)
             record["design_choices"].append(choice)
             record["fallback_designs"] += int(choice.startswith("fixed_"))
             block += 1
-            active = np.flatnonzero(plan > 1e-9)
+            used_ctx = {a for fragments in designs.values() for a, _, _ in fragments}
+            active = np.array(sorted(set(np.flatnonzero(plan > 1e-9).tolist()) | used_ctx), dtype=np.int64)
             q = np.zeros(self.n_contexts, dtype=np.int64)
             k = 0
             if schedule == "literal":
@@ -402,7 +547,7 @@ class ReframeSelector:
                 while True:
                     q[:] = 0
                     q[active] = np.maximum(self.floor, np.ceil(plan[active] / 2.0 ** k - 1e-9)).astype(np.int64)
-                    if q.sum() < (max(FIRST_CHECK, 64 * int(active.size)) if batch_fix else FIRST_CHECK) or (q[active] == self.floor).all():
+                    if q.sum() < (max(FIRST_CHECK, 2 * self.floor * int(active.size)) if batch_fix else FIRST_CHECK) or (q[active] == self.floor).all():
                         break
                     k += 1
             else:
@@ -414,6 +559,9 @@ class ReframeSelector:
                 q[active] = np.maximum(self.floor, np.ceil(plan[active] / 2.0 ** k - 1e-9)).astype(np.int64)
             residuals = {i: self._residual(i, designs[i]) for i in requested}
             by_context = self._by_context(designs)
+            active_set = set(active.tolist())
+            cached_live_count = len(requested)
+            live_by_context = by_context
             blk = Counts(self.n_contexts)
             block_total = 0
             record["blocks"].append({"round": r, "requested": len(requested), "survivors": len(survivors),
@@ -428,24 +576,36 @@ class ReframeSelector:
                 else:  # cumulative counts q growth^(ell-1), rounded up per context
                     cumulative = np.ceil(q * growth ** (ell - 1) - 1e-9).astype(np.int64)
                     add = cumulative - (np.ceil(q * growth ** (ell - 2) - 1e-9).astype(np.int64) if ell > 1 else 0)
-                increment = int(add[active].sum())
+                if prune_dead and not full:
+                    surv_set = set(survivors)
+                    eval_req = [i for i in requested if i in surv_set]
+                    if len(eval_req) != cached_live_count:
+                        live_by_context = self._by_context({i: designs[i] for i in eval_req})
+                        cached_live_count = len(eval_req)
+                    sample_ctx = np.array(sorted(a for a in live_by_context if a in active_set), dtype=np.int64)
+                else:
+                    eval_req = requested
+                    live_by_context = by_context
+                    sample_ctx = active
+                increment = int(add[sample_ctx].sum())
                 if shots_total + increment > self.cap:
                     record["status"] = "unresolved"
                     record["cap_hit"] = True
                     break
                 clock = time.perf_counter()
                 # very large counts: draw in one multinomial per context
-                draws = rng.multinomial(add[active], self.dist[active])
-                counts.add(active, draws)
-                blk.add(active, draws)
+                if sample_ctx.size:
+                    draws = rng.multinomial(add[sample_ctx], self.dist[sample_ctx])
+                    counts.add(sample_ctx, draws)
+                    blk.add(sample_ctx, draws)
                 shots_total += increment
                 block_total += increment
                 stats["sample_seconds"] += time.perf_counter() - clock
                 record["checkpoints"] += 1
                 clock = time.perf_counter()
                 eta = (delta * 0.5) / (M * block * (block + 1) * ell * (ell + 1))
-                moments = fragment_moments(blk, self.library, by_context)
-                for i in requested:
+                moments = fragment_moments(blk, self.library, live_by_context)
+                for i in eval_req:
                     items = [(a, moments[(i, a)]) for a, _, _ in designs[i]]
                     interval = bernstein_interval([m[1][0] for m in items], [m[1][1] for m in items],
                                                   [m[1][2] for m in items], [m[1][3] for m in items], eta,

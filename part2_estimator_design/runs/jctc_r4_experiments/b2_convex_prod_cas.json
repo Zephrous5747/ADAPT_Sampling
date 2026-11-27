@@ -1,0 +1,50 @@
+[
+ {
+  "key": "H2O_cas_eq_ADAPT10__FC_SE_CS_DATA__6_1",
+  "state_id": "H2O_cas_eq_ADAPT10",
+  "method": "FC_SE_CS_DATA",
+  "start": 6,
+  "count": 1,
+  "shots": [
+   8596704256
+  ],
+  "cert": 1,
+  "wrong": 0,
+  "miss": 0,
+  "mean_solve_s": 4665.568,
+  "mean_wall_s": 6306.879,
+  "chunk_elapsed_s": 6745.7
+ },
+ {
+  "key": "H2O_cas_eq_ADAPT10__FC_SE_CS_DATA__10_1",
+  "state_id": "H2O_cas_eq_ADAPT10",
+  "method": "FC_SE_CS_DATA",
+  "start": 10,
+  "count": 1,
+  "shots": [
+   7242296448
+  ],
+  "cert": 1,
+  "wrong": 0,
+  "miss": 0,
+  "mean_solve_s": 5750.173,
+  "mean_wall_s": 7601.106,
+  "chunk_elapsed_s": 8048.5
+ },
+ {
+  "key": "H2O_cas_eq_ADAPT10__FC_SE_CS_DATA__0_1",
+  "state_id": "H2O_cas_eq_ADAPT10",
+  "method": "FC_SE_CS_DATA",
+  "start": 0,
+  "count": 1,
+  "shots": [
+   7099101248
+  ],
+  "cert": 1,
+  "wrong": 0,
+  "miss": 0,
+  "mean_solve_s": 5812.873,
+  "mean_wall_s": 7660.433,
+  "chunk_elapsed_s": 8100.4
+ }
+]

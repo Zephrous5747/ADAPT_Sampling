@@ -19,3 +19,7 @@ matplotlib==3.11.1
 requests==2.34.2
 deprecation==2.1.0
 PubChemPy==1.0.5
+
+# Optional conic SOCP verification dependencies (used in local verification tests).
+cvxpy==1.9.3
+clarabel==0.11.1

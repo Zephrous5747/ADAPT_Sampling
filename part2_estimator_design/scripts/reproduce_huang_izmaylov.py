@@ -2,7 +2,7 @@
 """Reproduce Huang and Izmaylov's published savings (arXiv:2509.14917v1, Table I, UCCSD row) with their own rule.
 
 Their setup (read from the paper, Fig. 2 and its text): STO-3G, linear molecules with 1 A between adjacent
-atoms (H4, LiH, BeH2), Hartree-Fock reference, UCCSD pool, exact state-vector VQE re-optimisation (L-BFGS-B)
+atoms (H4, LiH, BeH2), Hartree-Fock reference, UCCSD pool, exact state-vector VQE re-optimisation (BFGS)
 after every added generator, each commutator split into qubit-wise commuting fragments by sorted insertion,
 fragment variances taken exactly from the state and a Gaussian measurement model.
 

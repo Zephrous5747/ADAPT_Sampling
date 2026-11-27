@@ -39,9 +39,16 @@ def floor_cells() -> dict:
     for state in FLOOR_STATES:
         for arm_code, arm in ARM.items():
             out[(state, 32, arm_code)] = pick(cells[(state, "strict")][arm])
-    for key, rows in rs.load("runs/reframe_v11_floor").items():
-        state, method, _, tag = key.split("__")
-        out[(state, int(tag[1:]), method)] = pick(rows)
+    for key, rows in rs.load("runs/reframe_linf/aux_floor").items():
+        parts = key.split("__")
+        state, method, tag = parts[0], parts[1], parts[2]
+        if method == "FC_SE":
+            out[(state, int(tag[1:]), method)] = pick(rows)
+    for key, rows in rs.load("runs/reframe_linf_cvx/aux_floor").items():
+        parts = key.split("__")
+        state, method, tag = parts[0], parts[1], parts[2]
+        if method in ("FC_SE_CS_DATA", "FC_SE_CS"):
+            out[(state, int(tag[1:]), method)] = pick(rows)
     return out
 
 
@@ -118,14 +125,27 @@ RESTART_CELLS = [("H4_a2_ADAPT2", "rho010"), ("LiH_r16_ADAPT2", "rho010"), ("LiH
 
 def restart_part() -> None:
     cells = rs.matrix_cells()
-    new = rs.load("runs/reframe_v12_restart")
+    new: dict = {}
+    for key, rows in rs.load("runs/reframe_linf/aux_restart").items():
+        parts = key.split("__")
+        if parts[1] == "FC_SE":
+            setting = "strict" if parts[2].startswith("strict") else "rho010"
+            new[(parts[0], parts[1], setting)] = rows
+    for key, rows in rs.load("runs/reframe_linf_cvx/aux_restart").items():
+        parts = key.split("__")
+        if parts[1] in ("FC_SE_CS_DATA", "FC_SE_CS"):
+            setting = "strict" if parts[2].startswith("strict") else "rho010"
+            new[(parts[0], parts[1], setting)] = rows
     facts, table = {}, []
     print("== restart: ratios of mean shots, 30 paired trials")
     for state, setting in RESTART_CELLS:
+        if not all((state, m, setting) in new and len(new[(state, m, setting)]) >= 30 for m in ARM):
+            print(f"  [restart] SKIP incomplete {state} {setting}")
+            continue
         row = {"state": state, "setting": setting}
         for arm_code, arm in ARM.items():
             old_rows = pick(cells[(state, setting)][arm])
-            new_rows = new[f"{state}__{arm_code}__{setting}__rs"]
+            new_rows = pick(new[(state, arm_code, setting)])
             row[arm_code] = {"old": rs.shots(old_rows), "new": rs.shots(new_rows), "cert_old": rs.certified(old_rows), "cert_new": rs.certified(new_rows), "n": len(new_rows),
                              "blocks_new": float(np.mean([len(r.get("blocks", [])) for r in new_rows])), "blocks_old": float(np.mean([len(r.get("blocks", [])) for r in old_rows]))}
         row["prior_over_data_old"] = rs.ratio(row["FC_SE_CS"]["old"], row["FC_SE_CS_DATA"]["old"])
@@ -158,7 +178,7 @@ def restart_part() -> None:
     lines = []
     for r in table:
         po_, pn_ = r["prior_over_data_old"], r["prior_over_data_new"]
-        lines.append(" & ".join([rs.state_label(r["state"]), r"$\rho=0$" if r["setting"] == "strict" else r"$\rho=0.1$", f"{po_[0]:.2f}", f"{pn_[0]:.2f} [{pn_[1]:.2f}, {pn_[2]:.2f}]",
+        lines.append(" & ".join([rs.state_label(r["state"]), "0" if r["setting"] == "strict" else "0.1", f"{po_[0]:.2f}", f"{pn_[0]:.2f} [{pn_[1]:.2f}, {pn_[2]:.2f}]",
                                  f"{r['data_restart_cost'][0]:.1f}", f"{r['prior_restart_cost'][0]:.1f}", f"{r['FC_SE_CS_DATA']['blocks_new']:.1f}",
                                  f"{r['se_over_data_old'][0]:.2f}", f"{r['se_over_data_new'][0]:.2f}" + (r"$^\dagger$" if r["FC_SE"]["cert_new"] < 0.95 * r["FC_SE"]["n"] else "")]) + r" \\")
     (GEN / "gs_restart_body.tex").write_text("\n".join(lines) + "\n\\bottomrule\n", newline="\n")
@@ -166,6 +186,12 @@ def restart_part() -> None:
 
 
 def main() -> None:
+    if "--allow-legacy-overwrite" not in sys.argv[1:]:
+        sys.exit(
+            "GUARD: reframe_floor_restart.py reads pre-pruning runs/reframe_linf* archives and would overwrite\n"
+            "gs_floor_body.tex owned by scripts/sync_pd_to_reports.py. Pass --allow-legacy-overwrite explicitly\n"
+            "only if regenerating the legacy restart ablation."
+        )
     floor_part()
     restart_part()
     path = GEN / "gs_facts.json"

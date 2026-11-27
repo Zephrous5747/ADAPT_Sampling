@@ -1,0 +1,98 @@
+% Full decision flowchart of one ADAPT-VQE iteration with the finite-sample selection protocol expanded (SI Fig. S1).
+% Unified Okabe-Ito colorblind-safe palette matching Main Figs. 1-3:
+%   oiBlue   (#0072B2): Quantum sampling band
+%   oiOrange (#D55E00): Classical selection module band
+%   oiGreen  (#009E73): Outer ADAPT-VQE loop band
+\definecolor{oiBlue}{HTML}{0072B2}
+\definecolor{oiBlueBg}{HTML}{EEF6FB}
+\definecolor{oiBlueDark}{HTML}{004F7C}
+\definecolor{oiOrange}{HTML}{D55E00}
+\definecolor{oiOrangeBg}{HTML}{FEF3EB}
+\definecolor{oiOrangeDark}{HTML}{994200}
+\definecolor{oiGreen}{HTML}{009E73}
+\definecolor{oiGreenBg}{HTML}{EAF7F2}
+\definecolor{oiGreenDark}{HTML}{006B4E}
+\definecolor{inkDark}{HTML}{1F2933}
+\definecolor{inkMuted}{HTML}{4B5563}
+\hyphenpenalty=10000\relax\exhyphenpenalty=10000\relax
+\begin{tikzpicture}[
+  font=\small\sffamily,
+  box/.style={draw=inkDark!70, line width=0.85pt, rounded corners=4pt, fill=white, text=inkDark, align=center, text width=3.15cm, minimum height=1.24cm, inner sep=4.5pt},
+  qbox/.style={box, draw=oiBlue!85!black},
+  cbox/.style={box, draw=oiOrange!85!black},
+  abox/.style={box, draw=oiGreen!85!black},
+  wide/.style={cbox, text width=3.85cm},
+  dec/.style={draw=oiOrange!85!black, line width=0.85pt, diamond, aspect=2.45, fill=white, text=inkDark, align=center, inner sep=2pt, minimum height=1.95cm, minimum width=5.05cm},
+  adec/.style={draw=oiGreen!85!black, line width=0.85pt, diamond, aspect=2.3, fill=white, text=inkDark, align=center, inner sep=2pt, minimum height=1.65cm, minimum width=4.05cm},
+  sdec/.style={draw=oiOrange!85!black, line width=0.85pt, diamond, aspect=2.2, fill=white, text=inkDark, align=center, inner sep=1.5pt, minimum height=1.34cm, minimum width=3.35cm, font=\footnotesize\sffamily},
+  arr/.style={-{Stealth[length=5pt,width=3.6pt]}, line width=0.95pt, draw=inkDark!80},
+  darr/.style={-{Stealth[length=5pt,width=3.6pt]}, line width=0.95pt, dashed, draw=oiOrangeDark},
+  lab/.style={font=\footnotesize\sffamily, inner sep=2pt, fill=none, text=inkDark!90},
+  band/.style={rounded corners=5pt, draw=none},
+]
+% ---------------------------------------------------------------- quantum computer
+\node[qbox, text width=3.05cm] (state) at (0.0,8.90) {\textbf{Quantum state $\ket{\psi_m}$}\\[-0.5pt]\footnotesize\color{inkMuted} fixed during selection};
+\node[qbox, text width=4.35cm] (circ) at (7.80,8.90) {\textbf{Context circuits $U_\alpha$}\\[-0.5pt]\footnotesize\color{inkMuted} $\Delta n_\alpha$ shots on fresh copies};
+\node[qbox, text width=3.65cm] (bits) at (14.65,8.90) {\textbf{Outcome bitstrings}\\[-0.5pt]\footnotesize\color{inkMuted} ideal multinomial sampling};
+
+% ---------------------------------------------------------------- classical selection
+\node[qbox, text width=3.55cm] (lib) at (0.0,4.90) {\textbf{Pool $\ell_\infty$ shared FC library}\\[-0.5pt]\footnotesize\color{inkMuted} $\max_i|a_{ij}|$ (fixed $\bm{x}^0$)};
+\node[cbox, text width=3.05cm] (req) at (3.85,4.90) {\textbf{Round $r$ requests}\\[-0.5pt]\footnotesize\color{inkMuted} half-width $>8\epsilon_r$};
+\node[wide] (design) at (7.80,4.90) {\textbf{Design fresh block}\\[-0.5pt]\footnotesize\color{inkMuted} convex splits $\bm{x}$, counts $\bm{n}$\\[-1pt]\footnotesize\color{oiOrangeDark} (measured cov.\ or classical prior)};
+\node[cbox, text width=3.85cm] (check) at (14.65,4.90) {\textbf{Update estimates}\\[-0.5pt]\footnotesize\color{inkMuted} fragment means \& variances\\[-1pt]\footnotesize\color{inkMuted} (frozen $\bm{x}$; counts double)};
+
+% Pre-sample cap guard matching src/reframe.py:591-594 & SI Sec. S6
+\node[sdec, draw=oiBlue!85!black] (cap) at (7.80,7.15) {next $\sum\Delta n_\alpha$\\within shot cap?};
+
+\node[sdec] (rcheck) at (7.80,2.75) {round target\\ met?};
+\node[cbox, text width=4.20cm] (ival) at (14.65,0.85) {\textbf{Finite-sample intervals}\\[-0.5pt]\footnotesize\color{inkMuted} intersect block, history\\[-1pt]\footnotesize\color{inkMuted} \& earlier bounds};
+\node[cbox, text width=3.05cm] (elim) at (10.25,0.85) {\textbf{Eliminate}\\[-0.5pt]\footnotesize\color{inkMuted} drop $U_i < \max_{j\in S} L_j$};
+\node[dec] (cert) at (4.35,0.85) {\textbf{Certified?}\\[-0.5pt]\footnotesize\color{inkMuted} $|S|=1$ or $\rho$-good\\[-1pt]\footnotesize\color{inkMuted} (eq~\ref{M-eq:stop-lo})};
+
+% ---------------------------------------------------------------- ADAPT iteration
+\node[abox, text width=4.65cm] (append) at (4.35,-2.55) {\textbf{Append $G_{m+1}=F_k$}\\[-0.5pt]\textbf{\& reoptimize $\bm\theta$}\\[-0.5pt]\footnotesize\color{inkMuted} exact energy, SciPy BFGS};
+\node[adec] (done) at (10.20,-2.55) {\textbf{Target accuracy}\\[-0.5pt]\footnotesize\color{inkMuted} or horizon?};
+\node[abox, text width=1.95cm] (stop) at (14.65,-2.55) {\textbf{Stop}};
+
+% ---------------------------------------------------------------- arrows
+\draw[arr, draw=oiBlueDark] (state) -- (circ);
+\draw[arr, draw=oiBlueDark] (circ) -- (bits);
+\draw[arr, draw=oiBlueDark] (design.north) -- node[lab, left, xshift=-2pt, text=oiBlueDark] {new block} (cap.south);
+\draw[arr, draw=oiBlueDark] (cap.north) -- node[lab, left, xshift=-2pt, text=oiBlueDark] {yes: live $(U_\alpha,\Delta n_\alpha)$} (circ.south);
+% Cap-hit uncertified exit cleanly around the far left margin to outer loop / unresolved
+\draw[darr, draw=oiOrangeDark] (cap.west) -| (-1.95,-2.55) -- (append.west);
+\node[lab, anchor=south west, align=left, text=oiOrangeDark, fill=white, fill opacity=0.92, text opacity=1, rounded corners=2pt] at (-1.75,6.45) {no: cap hit (uncertified)\\fixed: \texttt{unresolved}; traj.: midpoint step};
+
+\draw[arr, draw=oiBlueDark] (bits.south) -- node[lab, right, text=oiBlueDark] {outcomes} (check.north);
+\draw[arr] (lib) -- (req);
+\draw[arr] (req) -- (design);
+\draw[arr] (check) -- (ival);
+\draw[arr] (ival) -- (elim);
+\draw[arr] (elim) -- (cert);
+\draw[arr] (cert.north) |- node[lab, pos=0.25, left] {no} (rcheck.west);
+\draw[arr] (rcheck.north) -- (7.80,3.72) -| (req.south);
+\node[lab, anchor=north, align=center] at (5.35,3.68) {yes: $r\to r+1$ ($\le 30$), new block};
+\draw[darr] (7.80,3.72) -- (design.south);
+\node[lab, anchor=west, text=oiOrangeDark, inner sep=2pt] at (7.92,3.96) {updated $\widetilde{\Sigma}_\alpha$};
+
+% Blue checkpoint-return arrow cleanly routed with zero crossings
+\draw[arr, draw=oiBlueDark] (rcheck.east) -- (11.85,2.75) -- (11.85,7.15) -- (cap.east);
+\node[lab, anchor=east, align=right, text=oiBlueDark] at (11.68,6.20) {no: next checkpoint\\(double live counts,\\prune dead, same $\bm{x}$)};
+
+\draw[arr, draw=oiGreenDark] (cert.south) -- (append.north);
+\node[lab, anchor=west, text=oiGreenDark] at ($(cert.south)+(0.14,-0.34)$) {yes: certified $k$};
+\draw[arr, draw=oiGreenDark] (append) -- (done);
+\draw[arr, draw=oiGreenDark] (done) -- node[lab, above, text=oiGreenDark] {yes} (stop);
+\draw[arr, draw=oiGreenDark] (done.south) |- (-2.35,-3.90) |- (state.west);
+\node[lab, anchor=south, text=oiGreenDark] at (0.6,-3.88) {no: next ADAPT iteration, $m\to m+1$};
+
+% ---------------------------------------------------------------- bands
+\begin{scope}[on background layer]
+  \fill[oiBlueBg, band] (-2.55,7.95) rectangle (17.20,10.12);
+  \fill[oiOrangeBg, band] (-2.55,-0.35) rectangle (17.20,7.78);
+  \fill[oiGreenBg, band] (-2.55,-4.25) rectangle (17.20,-1.05);
+\end{scope}
+\node[font=\footnotesize\sffamily\bfseries, text=oiBlueDark, anchor=north west] at (-1.75,10.02) {QUANTUM SAMPLING (simulated, noiseless)};
+\node[font=\footnotesize\sffamily\bfseries, text=oiOrangeDark, anchor=north west] at (-1.75,7.68) {CLASSICAL SELECTION MODULE (one ADAPT step)};
+\node[font=\footnotesize\sffamily\bfseries, text=oiGreenDark, anchor=north west] at (-1.75,-1.15) {OUTER ADAPT-VQE LOOP (exact BFGS)};
+\end{tikzpicture}

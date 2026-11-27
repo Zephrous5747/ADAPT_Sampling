@@ -29,20 +29,38 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 EXCLUDE = (
+    "AGENTS.md",
     "reports/draft_with_colleague_notes.tex", "reports/notes_resolution.md", "reports/consistency_audit.md",
-    "reports/reference_review.md", "reports/paper_edit_commands.docx", "reports/part1_fixed_gradient_measurement_report_original.tex",
-    "COMMIT_MESSAGE.txt",
+    "reports/reference_review.md", "reports/paper_edit_commands.docx", "reports/Spend_Measurements_Revision_Feedback.docx",
+    "reports/Spend_Measurements_Revised_Abstract_and_Introduction-2.tex",
+    "reports/part1_fixed_gradient_measurement_report_original.tex",
+    "COMMIT_MESSAGE.txt", "part2_estimator_design/logs/DEVLOG.md",
+    "part2_estimator_design/runs/jctc_r2_experiments_phaseA.json",
+    "part2_estimator_design/runs/jctc_r4_experiments/b4_n2_cache.pkl",
+    "part2_estimator_design/runs/stage1b_checks/smoke.json",
 )
-EXCLUDE_PREFIX = ("All in one/", "Claude outputs/", "reports/_superseded/", "dist/")
+EXCLUDE_PREFIX = (
+    "All in one/", "Claude outputs/", "reports/_superseded/", "reports/shareable/", "dist/", "reports/review_",
+    "part2_estimator_design/logs/", "part2_estimator_design/runs/reframe_pilot/", "part2_estimator_design/runs/reframe_smoke/",
+)
 FORBIDDEN = [re.compile(p) for p in (r"zephrous", r"rrg-izmaylov", r"/scratch/[a-z]+/", r"C:\\Users\\", r"/home/[a-z]+/", r"/root/venvs")]
 TEXT_SUFFIX = {".py", ".md", ".txt", ".tex", ".bib", ".sh", ".json", ".csv", ".cfg", ".toml", ".yml", ".yaml", ".sbatch", ""}
 REGENERATE = """\
-Generator-selection paper (finite-sample protocol, GS tables and figures; see part2_estimator_design/README.md, last section):
+Generator-selection paper (unified l_inf + convex + dead-context-pruned protocol; see part2_estimator_design/README.md, last section):
   cd part2_estimator_design
-  python scripts/reframe_summary.py                # matrix, cost, growth, trajectories, grouping, leader-out, rho and delta (reads runs/reframe_*)
-  python scripts/reframe_paper_results.py          # figures and the injected-error facts (reads runs/energy_policies*)
-  python scripts/reframe_state_gaps.py --help      # gaps, contexts per product and CZ counts (needs the cached problems)
+  python scripts/sync_pd_to_reports.py             # primary unified SI table bodies + gs_pd_facts.json (reports/generated/ & reframe/summaries/; reads runs/reframe_pd/, runs/reframe_linf*, runs/reframe_linf_cvx/)
+  python scripts/sync_r4_tables.py                 # SI Tables S22-S23 (singlet-UCCSD trajectories, multireference N2/adaptive-nu; reads unified runs/reframe_pd/)
+  python scripts/make_linf_vs_weight_table.py      # SI Table S6 (wt vs. l_inf shared FC; reads runs/reframe_v2/, runs/reframe_v4/, runs/reframe_linf/)
+  python scripts/make_concept_figures.py           # Figures 1 & 3 (reports/figures/fig_toy_circuits.pdf, fig_bernstein_intuition.pdf); Main Fig. 2 & SI Fig. S1 TikZ sources archived in reports/figures/fig_workflow_{gs,full}.tex
+  python scripts/reframe_hierarchy.py              # Figure 4 (reports/figures/fig_gs_hierarchy.pdf, reads unified runs/reframe_pd/)
+  python scripts/reframe_paper_results.py          # Figure 5 (reports/figures/fig_gs_traj.pdf) & SI Table S2 (lowering_s1_table.tex from runs/features_s1/ + runs/features/)
+  python scripts/paper_a_trajectory_results.py     # SI Figure S2 (reports/figures/fig_dose.pdf)
+  python scripts/export_cas_orbitals.py            # archived CAS(8e,8o) active integrals & 40-step ADAPT CSVs in runs/H2O_dz8o_{eq,str}_HF/
+  python scripts/reframe_state_gaps.py --grouping fc_linf  # unified l_inf gaps, contexts per product, and CZ counts (needs .cache/)
   python -m pytest tests -q                        # under Linux or WSL
+Legacy pre-pruning archive regeneration (only with explicit --allow-legacy-overwrite for historical unpruned records):
+  python scripts/reframe_summary.py --allow-legacy-overwrite calibration traj leaderout_traj rho_delta
+  python scripts/reframe_floor_restart.py --allow-legacy-overwrite
 Snapshots of the summary tables and facts: part2_estimator_design/reframe/summaries/.
 
 Earlier paper (planning bounds and the first learned designs):

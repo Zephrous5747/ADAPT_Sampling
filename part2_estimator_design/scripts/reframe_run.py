@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import part1_bridge  # noqa: E402,F401
-from reframe import METHODS, ORACLE_METHODS, ReframeSelector  # noqa: E402
+from reframe import METHODS, ORACLE_METHODS, PRIOR_METHODS, ReframeSelector  # noqa: E402
 
 PROTOCOL = ROOT / "reframe" / "protocol.json"
 SYSTEM_TO_CASE = {
@@ -61,7 +61,8 @@ DELTAS = {"rho010risk020": 0.2,  # setting id -> delta where it differs from the
 
 def task_list(protocol: dict, digest: str, state_id: str, method: str, trials: int, start: int, schedule: str = "literal",
               setting_id: str = "strict", restart_ratio: float = 1.0, batch_fix: bool = False, full_dominance: bool = False,
-              growth: float = 2.0, grouping: str = "fc", leader_out: bool = False, floor: int = 32) -> list[dict]:
+              growth: float = 2.0, grouping: str = "fc", leader_out: bool = False, floor: int = 32,
+              split_mode: str = "unconstrained", prune_dead: bool = False) -> list[dict]:
     stage = stage_of(state_id, protocol)
     system = next(s for s in protocol["fixed_states"] if s["id"] == state_id)["system"]
     setting = {"id": setting_id, "rho": SETTINGS[setting_id], "delta": DELTAS.get(setting_id, 0.05)}
@@ -83,7 +84,11 @@ def task_list(protocol: dict, digest: str, state_id: str, method: str, trials: i
             key += "|leaderout1"
         if floor != 32:  # floor sensitivity: same seed (paired with the floor-32 records), a different record id
             key += f"|floor{floor}"
-        tasks.append(dict(restart_ratio=restart_ratio, batch_fix=batch_fix, full_dominance=full_dominance, growth=growth, leader_out=leader_out, floor=floor, task_id=hashlib.sha256(key.encode()).hexdigest()[:20], schedule=schedule, stage=stage, system_id=system,
+        if split_mode != "unconstrained":
+            key += f"|split_{split_mode}"
+        if prune_dead:
+            key += "|prune1"
+        tasks.append(dict(restart_ratio=restart_ratio, batch_fix=batch_fix, full_dominance=full_dominance, growth=growth, leader_out=leader_out, floor=floor, split_mode=split_mode, prune_dead=prune_dead, task_id=hashlib.sha256(key.encode()).hexdigest()[:20], schedule=schedule, stage=stage, system_id=system,
                           state_id=state_id, method=method, setting_id=setting["id"], rho=setting["rho"], delta=setting["delta"],
                           trial=trial, seed=seed))
     return tasks
@@ -94,7 +99,7 @@ def sha(obj) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-GROUPINGS = ("fc", "qwc", "pivot", "pivot_merged", "individual")
+GROUPINGS = ("fc", "fc_linf", "fc_mass", "fc_l2", "qwc", "qwc_linf", "pivot", "pivot_merged", "individual", "individual_mass")
 
 
 class _ArmFragments:
@@ -143,10 +148,12 @@ def build(case: str, cap: float, selector_class=ReframeSelector, grouping: str =
     from reuse import hamiltonian_terms
     from sampler import OracleMoments
 
-    if grouping == "individual":
+    if grouping in ("individual", "individual_mass"):
         from step4_learned_designs import load_problem
 
         problem = load_problem(case)
+        if grouping == "individual_mass":
+            part1_bridge.apply_grouping(problem, "mass")
         shared = individual_setup(problem)
         library, oracle, base, coords = shared["library"], shared["oracle"], shared["base"], shared["coords"]
         dist = np.clip(oracle.distributions_matrix().copy(), 0.0, None)
@@ -166,6 +173,18 @@ def build(case: str, cap: float, selector_class=ReframeSelector, grouping: str =
         from step4_learned_designs import setup
 
         problem, library, oracle, hf_prior, base, coords = setup(case, "mass", "weight")
+    elif grouping == "fc_linf":
+        from step4_learned_designs import setup
+
+        problem, library, oracle, hf_prior, base, coords = setup(case, "linf", "linf")
+    elif grouping == "fc_mass":
+        from step4_learned_designs import setup
+
+        problem, library, oracle, hf_prior, base, coords = setup(case, "mass", "mass")
+    elif grouping == "fc_l2":
+        from step4_learned_designs import setup
+
+        problem, library, oracle, hf_prior, base, coords = setup(case, "l2", "l2")
     else:
         from states import hartree_fock_state
         from step4_learned_designs import load_problem
@@ -174,6 +193,8 @@ def build(case: str, cap: float, selector_class=ReframeSelector, grouping: str =
         problem = load_problem(case)
         if grouping == "qwc":
             shared = block_setup(problem, 1, splitting=True)
+        elif grouping == "qwc_linf":
+            shared = block_setup(problem, 1, splitting=True, qwc_order="linf")
         else:
             shared = pivot_setup(problem, case, "auto", "split" if grouping == "pivot" else "merged", splitting=True)
         library, oracle, base, coords = shared["library"], shared["oracle"], shared["base"], shared["coords"]
@@ -221,7 +242,9 @@ def _one(task: dict) -> dict:
     result = _SELECTOR.run(rng, task["method"], task["rho"], task["delta"], task.get("schedule", "literal"),
                            restart_ratio=task.get("restart_ratio", 1.0), batch_fix=task.get("batch_fix", False),
                            full_dominance=task.get("full_dominance", False), growth=task.get("growth", 2.0),
-                           leader_out=task.get("leader_out", False), floor=task.get("floor", 32))
+                           leader_out=task.get("leader_out", False), floor=task.get("floor", 32),
+                           split_mode=task.get("split_mode", "unconstrained"),
+                           prune_dead=task.get("prune_dead", False))
     record = dict(
         record_id=task["task_id"], protocol_version=_CONTEXT["protocol"]["protocol_version"], protocol_sha256=_CONTEXT["digest"],
         code_commit=_CONTEXT["commit"], environment_file="part2_estimator_design/requirements.txt",
@@ -234,7 +257,7 @@ def _one(task: dict) -> dict:
     )
     record.update(setting_id=task["setting_id"], restart_ratio=task.get("restart_ratio", 1.0), batch_fix=task.get("batch_fix", False),
                   full_dominance=task.get("full_dominance", False), growth=task.get("growth", 2.0), leader_out=task.get("leader_out", False), floor=task.get("floor", 32),
-                  grouping=_CONTEXT.get("grouping", "fc"), n_contexts=int(_SELECTOR.n_contexts))
+                  split_mode=task.get("split_mode", "unconstrained"), prune_dead=task.get("prune_dead", False), grouping=_CONTEXT.get("grouping", "fc"), n_contexts=int(_SELECTOR.n_contexts))
     for key in ("correct", "rho_good", "tied_maximizers", "rounds_reached", "n_blocks", "checkpoints", "block_failures", "history_failures",
                 "maximizer_eliminated", "fallback_designs", "n_survivors", "peak_context_count", "plan_seconds", "solve_seconds",
                 "sample_seconds", "interval_seconds", "cap_hit"):
@@ -270,6 +293,10 @@ def main() -> None:
     parser.add_argument("--suffix", default="", help="appended to the record file names")
     parser.add_argument("--grouping", choices=GROUPINGS, default="fc",
                         help="measurement contexts: fc (GS-1.0 shared FC library), qwc, pivot (Anastasiou et al.), pivot_merged (task T7); use --suffix and --out to keep the files apart")
+    parser.add_argument("--split-mode", choices=("unconstrained", "convex"), default="unconstrained",
+                        help="splitting constraint: unconstrained (signed) or convex (0 <= x/a <= 1, conserving L1 range)")
+    parser.add_argument("--prune-dead", action="store_true",
+                        help="prune contexts belonging solely to eliminated candidates inside an active block")
     args = parser.parse_args()
     _CONTEXT["grouping"] = args.grouping
     global _SELECTOR
@@ -287,7 +314,7 @@ def main() -> None:
         stage = stage_of(state_id, protocol)
         cap = args.cap if args.cap is not None else protocol["caps"]["selection_active_space" if stage == "fixed_active_space" else "selection_sto3g"]
         started = time.perf_counter()
-        selector, hashes, info = build(case, cap, grouping=args.grouping, need_prior="FC_SE_CS" in args.methods,
+        selector, hashes, info = build(case, cap, grouping=args.grouping, need_prior=any(m in PRIOR_METHODS for m in args.methods),
                                        need_oracle=any(m in ORACLE_METHODS for m in args.methods))
         print(f"{state_id} ({case}): {selector.n_arms} candidates ({len(selector.candidates)} non-constant), {selector.n_contexts} contexts, "
               f"prior {info.get('K', info.get('prior'))} ({time.perf_counter() - started:.0f}s)", flush=True)
@@ -303,7 +330,7 @@ def main() -> None:
                 done = {json.loads(line)["record_id"] for line in path.read_text().splitlines() if line.strip()}
             tasks = [t for t in task_list(protocol, digest, state_id, method, args.trials, args.trial_start, args.schedule,
                                                  args.setting, args.restart_ratio, args.batch_fix, args.full_dominance, args.growth,
-                                                 args.grouping, args.leader_out, args.floor) if t["task_id"] not in done]
+                                                 args.grouping, args.leader_out, args.floor, args.split_mode, args.prune_dead) if t["task_id"] not in done]
             if not tasks:
                 print(f"{state_id} {method}: complete", flush=True)
                 continue

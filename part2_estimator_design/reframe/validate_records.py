@@ -7,6 +7,11 @@ protocol=json.loads((root/"protocol.json").read_text())
 digest=hashlib.sha256((root/"protocol.json").read_bytes()).hexdigest()
 allowed={"certified","unresolved","fallback","interval_conflict","optimizer_failure",
          "target_reached","trajectory_cap","step_cap","stationary"}
+UNIFIED_EXTRA_METHODS={
+    "FC_SE_PRIOR","FC_SE_CS_DATA","FC_SE_ALT","FC_SE_ALT_PRIOR","FC_SE_FW","FC_SE_FW_PRIOR",
+    "FC_SE_ORACLE","FC_SE_CS_ORACLE","IND_SE","QWC_SE","QWC_SE_CS_DATA",
+}
+ORACLE_METHODS={"FC_SE_ORACLE","FC_SE_CS_ORACLE"}
 required={"record_id","protocol_version","protocol_sha256","code_commit","environment_file",
  "system_id","state_id","state_sha256","hamiltonian_sha256","pool_sha256","contexts_sha256",
  "method","pool_id","rho","delta","seed","status","selection_shots","block_shots",
@@ -17,11 +22,15 @@ def validate(r):
     if missing: return ["missing fields: "+", ".join(sorted(missing))]
     if r["protocol_version"]!=protocol["protocol_version"]: errors.append("protocol version mismatch")
     if r["protocol_sha256"]!=digest: errors.append("protocol hash mismatch")
-    if r["method"] not in protocol["primary_methods"]+[protocol["supplementary_method"]]:
+    valid_methods=set(protocol["primary_methods"])|{protocol["supplementary_method"]}|UNIFIED_EXTRA_METHODS
+    if r["method"] not in valid_methods:
         errors.append("unknown method")
     if r["status"] not in allowed: errors.append("unknown status")
     if not 0<=r["rho"]<1 or not 0<r["delta"]<1: errors.append("invalid rho/delta")
-    if r["used_exact_moments_for_design"] is not False:
+    if r["method"] in ORACLE_METHODS:
+        if r["used_exact_moments_for_design"] is not True:
+            errors.append("oracle reference must mark used_exact_moments_for_design=True")
+    elif r["used_exact_moments_for_design"] is not False:
         errors.append("exact moments cannot enter primary empirical design")
     def count(x): return isinstance(x,int) and not isinstance(x,bool) and x>=0
     if not count(r["selection_shots"]): errors.append("invalid shot count")

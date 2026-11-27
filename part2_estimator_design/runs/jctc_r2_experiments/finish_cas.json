@@ -1,0 +1,15 @@
+[
+  {
+    "state_id": "H2O_cas_eq_ADAPT10",
+    "cov_mode": "prior",
+    "n_arms": 20,
+    "n_contexts": 5408,
+    "primal_saddle": 9443951.738886716,
+    "fenchel_dual_lb": 61482.32812092693,
+    "kappa": 12.549806026324426,
+    "certified_rel_gap_pct": 15260.4329,
+    "solve_s": 366.53,
+    "dual_cert_s": 14.26,
+    "kind": "t5"
+  }
+]

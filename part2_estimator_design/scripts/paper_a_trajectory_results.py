@@ -279,14 +279,14 @@ def policy_facts_and_figure() -> None:
     from matplotlib.lines import Line2D
     from matplotlib.ticker import FixedLocator, NullFormatter, ScalarFormatter
 
-    plt.rcParams.update({"font.size": 8.5, "axes.linewidth": 0.8, "lines.linewidth": 1.5, "lines.markersize": 4.5, "axes.spines.top": False,
+    plt.rcParams.update({"font.size": 9.8, "axes.linewidth": 1.0, "lines.linewidth": 2.0, "lines.markersize": 5.5, "axes.spines.top": False,
                          "axes.spines.right": False, "pdf.fonttype": 42})
-    BLUE, VERMILION, GREEN, PINK = "#0072B2", "#D55E00", "#009E73", "#CC79A7"
+    BLUE, VERMILION, GREEN, PINK = "#0072B2", "#D55E00", "#009E73", "#AA3377"
     titles = {"H4 1.0": r"(a) H$_4$, 1.0 $\mathrm{\AA}$", "H4 2.0": r"(b) H$_4$, 2.0 $\mathrm{\AA}$", "LiH 1.6": r"(c) LiH, 1.6 $\mathrm{\AA}$",
-              "LiH 3.0": r"(d) LiH, 3.0 $\mathrm{\AA}$", "BeH2": r"(e) BeH$_2$", "H2O eq": r"(f) H$_2$O, equilibrium", "H2O str": r"(g) H$_2$O, stretched",
-              "H2O dz8o eq": "(h) CAS(8e,8o), equilibrium", "H2O dz8o str": "(i) CAS(8e,8o), stretched"}
-    fig = plt.figure(figsize=(7.2, 6.3))
-    grid = fig.add_gridspec(4, 3, height_ratios=[1, 1, 1, 0.36], hspace=0.62, wspace=0.42, left=0.095, right=0.985, top=0.97, bottom=0.045)
+              "LiH 3.0": r"(d) LiH, 3.0 $\mathrm{\AA}$", "BeH2": r"(e) BeH$_2$", "H2O eq": r"(f) H$_2$O, eq.", "H2O str": r"(g) H$_2$O, str.",
+              "H2O dz8o eq": "(h) CAS(8e,8o), eq.", "H2O dz8o str": "(i) CAS(8e,8o), str."}
+    fig = plt.figure(figsize=(7.6, 6.9))
+    grid = fig.add_gridspec(4, 3, height_ratios=[1, 1, 1, 0.42], hspace=0.58, wspace=0.52, left=0.10, right=0.985, top=0.965, bottom=0.04)
     places = {"H4 1.0": (0, 0), "H4 2.0": (0, 1), "LiH 1.6": (0, 2), "LiH 3.0": (1, 0), "BeH2": (1, 1), "H2O eq": (1, 2), "H2O str": (2, 0),
               WINDOWS[0]: (2, 1), WINDOWS[1]: (2, 2)}
     axes = {s: fig.add_subplot(grid[places[s]]) for s in POLICY_SYSTEMS + WINDOWS}
@@ -303,16 +303,18 @@ def policy_facts_and_figure() -> None:
                 r = r.iloc[0]
                 xs.append(x)
                 ys.append(float(r[col]))
-                es.append(window_half_width(system, x, r) if window else (0.0 if not np.isfinite(r.steps_se) else 1.96 * float(r.steps_se) / float(r.exact_steps)))
+                es.append(window_half_width(system, prefix, x, r) if window else (0.0 if not np.isfinite(r.steps_se) else 1.96 * float(r.steps_se) / float(r.exact_steps)))
             return xs, ys, es
 
-        def window_half_width(system, x, r):
+        def window_half_width(system, prefix, x, r):
             """95% half-width of the ratio of the mean energy error after the exact number of iterations to that of exact ADAPT (200 draws)."""
             folder = RUNS / "energy_policies" / (system.replace(" ", "_") + "_HF")
-            path = folder / f"policy_rho_random_{x:g}.jsonl"
+            path = folder / f"policy_{prefix}_{x:g}.jsonl"
             if not path.exists():
                 return 0.0
             rows = [json.loads(line) for line in open(path) if line.strip()]
+            if len(rows) <= 1:
+                return 0.0
             k = int(r.exact_steps)
             vals = np.array([1e3 * row["energy_errors"][min(k, len(row["energy_errors"]) - 1)] for row in rows], float)
             return 1.96 * float(vals.std(ddof=1)) / np.sqrt(len(vals)) / float(r.exact_err_exact_steps_mHa)
@@ -321,24 +323,29 @@ def policy_facts_and_figure() -> None:
         ax.axhline(1.0, color="0.55", lw=0.7, zorder=1)
         g = val(t, system, "onep_greedy", col)
         if np.isfinite(g):
-            ax.axhline(g, color=PINK, ls="--", lw=1.4, zorder=2)
-        x, y, e = series("tau_random", [0.05, 0.1, 0.2, 0.3, 0.5])
-        ax.errorbar(x, y, yerr=e, color=GREEN, marker="^", ms=5, capsize=1.5, elinewidth=0.8, zorder=3)
-        x, y, e = series("rho_worst_e", [0.1, 0.3, 0.5])
-        ax.errorbar(x, y, yerr=e, color=VERMILION, marker="s", ms=4.5, capsize=1.5, elinewidth=0.8, ls="none" if window else "-", zorder=4)
+            ax.axhline(g, color=PINK, ls="--", lw=2.0, zorder=2)
+        xt, yt, et = series("tau_random", [0.05, 0.1, 0.2, 0.3, 0.5])
+        ax.errorbar(xt, yt, yerr=et, color=GREEN, marker="^", ls="-.", ms=5.8, lw=2.0, capsize=1.8, elinewidth=1.0, zorder=3)
+        xw, yw, ew = series("rho_worst_e", [0.1, 0.3, 0.5])
+        ax.errorbar(xw, yw, yerr=ew, color=VERMILION, marker="s", ms=5.5, lw=2.0, capsize=1.8, elinewidth=1.0, ls="none" if window else "--", zorder=4)
         x, y, e = series("rho_random", [0, 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 1])
-        ax.errorbar(x, y, yerr=e, color=BLUE, marker="o", ms=4.5, capsize=1.5, elinewidth=0.8, zorder=5)
+        ax.errorbar(x, y, yerr=e, color=BLUE, marker="o", ms=5.5, lw=2.0, capsize=1.8, elinewidth=1.0, zorder=5)
         shares = []
-        for xv, yv in zip(x, y):  # open marker: some trajectories ended (stall or iteration limit) without reaching the target: 1.6 mE_h, or where exact ADAPT ends above it (H4 2.0 A; the 40-iteration windows) the energy of exact ADAPT within 0.1 mE_h
-            r = t[(t.system == system) & (t.policy == f"rho_random:{xv:g}")]
-            if not r.empty and float(r.reached_pct.iloc[0]) < 100.0:
-                ax.plot([xv], [yv], marker="o", ms=4.5, mfc="white", mec=BLUE, mew=1.0, ls="none", zorder=6)
-                if window:
-                    shares.append((xv, float(r.reached_pct.iloc[0])))
-        if window and shares:  # the share of the 200 trajectories that reached the target is written in the panel (a reviewer misread the open circles at rho 0.1 as filled)
-            ax.text(0.97, 0.96, "reached the target:\n" + "\n".join(rf"$\rho={xv:g}$: {pct:g}%" for xv, pct in shares), transform=ax.transAxes, ha="right", va="top",
-                    fontsize=6.5, color=BLUE, linespacing=1.2)
-        if not window:  # largest tolerance of the rho-set draw with iterations within 3% of exact ADAPT
+        for pref, xs_p, ys_p, mk, col_p, ms_p in (
+            ("tau_random", xt, yt, "^", GREEN, 5.8),
+            ("rho_worst_e", xw, yw, "s", VERMILION, 5.5),
+            ("rho_random", x, y, "o", BLUE, 5.5),
+        ):
+            for xv, yv in zip(xs_p, ys_p):
+                r = t[(t.system == system) & (t.policy == f"{pref}:{xv:g}")]
+                if not r.empty and float(r.reached_pct.iloc[0]) < 100.0:
+                    ax.plot([xv], [yv], marker=mk, ms=ms_p, mfc="white", mec=col_p, mew=1.4, ls="none", zorder=6)
+                    if window and pref == "rho_random":
+                        shares.append((xv, float(r.reached_pct.iloc[0])))
+        if window and shares:
+            ax.text(0.98, 0.97, "reached target:\n" + "\n".join(rf"$\rho={xv:g}$: {pct:g}%" for xv, pct in shares), transform=ax.transAxes, ha="right", va="top",
+                    fontsize=7.5, color=BLUE, linespacing=1.18)
+        if not window:
             grid_x, star, good = [0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9], None, True
             for xv in grid_x:
                 v = val(t, system, f"rho_random:{xv:g}", "steps_ratio")
@@ -347,8 +354,8 @@ def policy_facts_and_figure() -> None:
                 else:
                     good = False
             if star is not None:
-                ax.axvline(star, color=BLUE, lw=0.8, ls=(0, (2, 2)), zorder=1)
-                ax.text(star + (-0.03 if star > 0.6 else 0.03), (0.9 if star > 0.6 else 0.045), rf"$\rho^\ast={star:g}$", color=BLUE, fontsize=7.5, transform=ax.get_xaxis_transform(), va="top" if star > 0.6 else "bottom",
+                ax.axvline(star, color=BLUE, lw=1.2, ls=(0, (2, 2)), zorder=1)
+                ax.text(star + (-0.03 if star > 0.6 else 0.04), 0.93, rf"$\rho^\ast={star:g}$", color=BLUE, fontsize=8.6, fontweight="bold", transform=ax.get_xaxis_transform(), va="top",
                         ha="right" if star > 0.6 else "left")
             ax.set_yscale("log")
             ax.set_ylim(0.75, 4.0)
@@ -356,30 +363,30 @@ def policy_facts_and_figure() -> None:
             ax.yaxis.set_major_formatter(ScalarFormatter())
             ax.yaxis.set_minor_formatter(NullFormatter())
         else:
-            ax.set_ylim(0.82, 1.3)
-        ax.set_title(titles[system], fontsize=8.5, loc="left")
+            ax.set_ylim(0.82, 1.56)
+        ax.set_title(titles[system], fontsize=9.8, fontweight="bold", loc="left")
         ax.set_xlim(-0.04, 1.04)
         ax.set_xticks([0, 0.5, 1])
         ax.set_xticklabels(["0", "0.5", "1"])
-        ax.tick_params(labelsize=8)
+        ax.tick_params(labelsize=9.0)
     for system in ("H2O str",) + tuple(WINDOWS):
-        axes[system].set_xlabel(r"tolerance $\rho$ or $\tau$")
+        axes[system].set_xlabel(r"tolerance $\rho$ or $\tau$", fontsize=9.5)
     for system in ("H4 1.0", "LiH 3.0", "H2O str"):
-        axes[system].set_ylabel("iterations / exact ADAPT")
-    axes[WINDOWS[0]].set_ylabel("energy error at 40\niterations / exact ADAPT", fontsize=7.5)
+        axes[system].set_ylabel("iterations / exact ADAPT", fontsize=9.5)
+    axes[WINDOWS[0]].set_ylabel("energy error at 40\niterations / exact ADAPT", fontsize=8.8)
     for system in axes:
         axes[system].tick_params(labelleft=True)
     key = fig.add_subplot(grid[3, :])
     key.axis("off")
-    entries = [Line2D([], [], color=BLUE, marker="o", label=r"random in the $\rho$-set"),
-               Line2D([], [], color=VERMILION, marker="s", label=r"smallest $\Delta E$ in the $\rho$-set"),
-               Line2D([], [], color=GREEN, marker="^", label=r"random in the $\tau$-set"),
-               Line2D([], [], color=PINK, ls="--", label="largest one-parameter\nlowering"),
-               Line2D([], [], color="0.55", lw=3, alpha=0.5, label="within 3% of\nexact ADAPT"),
-               Line2D([], [], color=BLUE, marker="o", mfc="white", ls="none", label="open: not all trajectories\nreached their target (share in h, i)")]
-    key.legend(handles=entries, loc="center", ncol=3, frameon=False, fontsize=7.6, handlelength=2.0, borderaxespad=0, columnspacing=1.6, labelspacing=0.6)
-    fig.savefig(FIG / "fig_dose.pdf")
-    fig.savefig(FIG / "fig_dose.png", dpi=200)
+    entries = [Line2D([], [], color=BLUE, marker="o", lw=2.0, ms=5.5, label=r"random in the $\rho$-set"),
+               Line2D([], [], color=VERMILION, marker="s", ls="--", lw=2.0, ms=5.5, label=r"smallest $\Delta E_{\mathrm{1p}}$ in the $\rho$-set"),
+               Line2D([], [], color=GREEN, marker="^", ls="-.", lw=2.0, ms=5.8, label=r"random in the $\tau$-set"),
+               Line2D([], [], color=PINK, ls="--", lw=2.0, label="largest one-parameter\nlowering"),
+               Line2D([], [], color="0.55", lw=4, alpha=0.5, label="within 3% of\nexact ADAPT"),
+               Line2D([], [], color=BLUE, marker="o", mfc="white", mew=1.4, ms=5.5, ls="none", label="open: <100% reached\ntarget (shares in h, i; Table S15)")]
+    key.legend(handles=entries, loc="center", ncol=3, frameon=False, fontsize=8.8, handlelength=2.2, borderaxespad=0, columnspacing=1.5, labelspacing=0.6)
+    fig.savefig(FIG / "fig_dose.pdf", bbox_inches="tight")
+    fig.savefig(FIG / "fig_dose.png", dpi=200, bbox_inches="tight")
     plt.close(fig)
     print("wrote", FIG / "fig_dose.pdf")
 

@@ -1,0 +1,79 @@
+% Conceptual 5-stage workflow of one ADAPT-VQE selection step (full decision flowchart in SI Fig. S1).
+% Unified Okabe-Ito colorblind-safe palette shared across Main Figs. 1-3 and SI Figs. S1-S2:
+%   oiBlue   (#0072B2): Quantum sampling & Tier 1 shared FC library (SG-SE)
+%   oiOrange (#D55E00): Classical block design, bounds/SE & optional prior (+prior)
+%   oiGreen  (#009E73): Certification (eq:stop-lo) & outer ADAPT-VQE loop
+\definecolor{oiBlue}{HTML}{0072B2}
+\definecolor{oiBlueBg}{HTML}{EBF4FA}
+\definecolor{oiBlueDark}{HTML}{004F7C}
+\definecolor{oiOrange}{HTML}{D55E00}
+\definecolor{oiOrangeBg}{HTML}{FDF1E8}
+\definecolor{oiOrangeDark}{HTML}{994200}
+\definecolor{oiGreen}{HTML}{009E73}
+\definecolor{oiGreenBg}{HTML}{E7F6F0}
+\definecolor{oiGreenDark}{HTML}{006B4E}
+\definecolor{inkDark}{HTML}{1F2933}
+\definecolor{inkMuted}{HTML}{4B5563}
+\hyphenpenalty=10000\relax\exhyphenpenalty=10000\relax
+\begin{tikzpicture}[
+  font=\small\sffamily,
+  card/.style={draw=#1, line width=1.05pt, rounded corners=4.5pt, fill=#1!4!white, minimum width=3.35cm, minimum height=2.85cm},
+  badge/.style={fill=#1!16, text=#1!72!black, font=\footnotesize\sffamily\bfseries, rounded corners=3pt, inner xsep=6pt, inner ysep=2.6pt, minimum width=2.85cm, align=center},
+  qpill/.style={draw=oiBlue, line width=1.0pt, rounded corners=4.5pt, fill=oiBlueBg, text=inkDark, align=center, inner xsep=11pt, inner ysep=5.5pt},
+  apill/.style={draw=oiGreen, line width=1.0pt, rounded corners=4.5pt, fill=oiGreenBg, text=inkDark, align=center, inner xsep=10pt, inner ysep=5.5pt},
+  note/.style={draw=oiOrange, dashed, line width=0.9pt, rounded corners=4pt, fill=oiOrangeBg, font=\footnotesize\sffamily, text=oiOrangeDark, align=center, inner xsep=7pt, inner ysep=4.5pt},
+  arr/.style={-{Stealth[length=5.5pt,width=3.8pt]}, line width=1.1pt, draw=inkDark!85},
+  sarr/.style={-{Stealth[length=5pt,width=3.5pt]}, line width=0.95pt, draw=inkDark!70},
+  lab/.style={font=\footnotesize\sffamily, text=inkDark!90, inner sep=2pt},
+]
+
+% ---- 5 main pipeline cards ----
+\node[card=oiBlue] (s1) at (0.00, 0.0) {};
+\node[badge=oiBlue, anchor=north] at ($(s1.north)+(0,-0.16)$) {1. Shared Library};
+\node[align=center, text width=3.05cm, text=inkDark, anchor=center] at ($(s1.south)+(0,1.06)$) {\textbf{Pool $\ell_\infty$ FC contexts}\\[3.5pt]\footnotesize\color{inkMuted} Sort $\max_i|a_{ij}|$ once\\(fixed splitting $\bm{x}^0$)};
+
+\node[card=oiOrange] (s2) at (4.00, 0.0) {};
+\node[badge=oiOrange, anchor=north] at ($(s2.north)+(0,-0.16)$) {2. Block Design};
+\node[align=center, text width=3.05cm, text=inkDark, anchor=center] at ($(s2.south)+(0,1.06)$) {\textbf{Convex design}\\[3.5pt]\footnotesize\color{inkMuted} Optimize splits $\bm{x}$\\and counts $\bm{n}$\\(frozen in block)};
+
+\node[card=oiBlue] (s3) at (8.00, 0.0) {};
+\node[badge=oiBlue, anchor=north] at ($(s3.north)+(0,-0.16)$) {3. Sample \& Prune};
+\node[align=center, text width=3.05cm, text=inkDark, anchor=center] at ($(s3.south)+(0,1.06)$) {\textbf{Doubling checkpoints}\\[3.5pt]\footnotesize\color{inkMuted} Measure $U_\alpha$ on $\ket{\psi_m}$;\\prune dead-only\\contexts};
+
+\node[card=oiOrange] (s4) at (12.00, 0.0) {};
+\node[badge=oiOrange, anchor=north] at ($(s4.north)+(0,-0.16)$) {4. Bounds \& SE};
+\node[align=center, text width=3.05cm, text=inkDark, anchor=center] at ($(s4.south)+(0,1.06)$) {\textbf{Eliminate dominated}\\[3.5pt]\footnotesize\color{inkMuted} Empirical-Bernstein;\\drop $U_i < \max_{j\in S} L_j$};
+
+\node[card=oiGreen] (s5) at (16.00, 0.0) {};
+\node[badge=oiGreen, anchor=north] at ($(s5.north)+(0,-0.16)$) {5. Certify};
+\node[align=center, text width=3.05cm, text=inkDark, anchor=center] at ($(s5.south)+(0,1.06)$) {\textbf{$\rho$-good leader $k$}\\[3.5pt]\footnotesize\color{inkMuted} $|S|=1$ or eq~\ref{eq:stop-lo}\\($1-\delta$ guarantee)};
+
+% ---- Main horizontal arrows ----
+\draw[arr] (s1.east) -- (s2.west);
+\draw[arr] (s2.east) -- (s3.west);
+\draw[arr] (s3.east) -- (s4.west);
+\draw[arr] (s4.east) -- (s5.west);
+
+% ---- Quantum sampling pill cleanly above Stage 3 ----
+\node[qpill] (qpu) at (8.00, 3.30) {\textbf{\color{oiBlueDark}Quantum Sampling (fixed $\ket{\psi_m}$, noiseless):} run circuits $U_\alpha$, return outcome bitstrings};
+\draw[sarr, draw=oiBlue] ($(s3.north)+(-0.80,0)$) -- node[lab, left, text=oiBlueDark] {live $(U_\alpha, \Delta n_\alpha)$} ($(qpu.south)+(-0.80,0)$);
+\draw[sarr, draw=oiBlue] ($(qpu.south)+(-0.20,0)$) -- node[lab, pos=0.35, right, text=oiBlueDark] {bitstrings} ($(s3.north)+(-0.20,0)$);
+
+% ---- Inner checkpoint loop exiting Stage 5 cleanly below qpu ----
+\draw[sarr, draw=oiBlueDark] (s5.north) -- ++(0,0.72) -| ($(s3.north)+(1.25,0)$);
+\node[lab, anchor=south, text=oiBlueDark] at (12.80, 2.20) {not certified, same block: double live counts};
+
+% ---- Next-round loop exiting Stage 5 cleanly between cards and bottom pills ----
+\draw[sarr, dashed, draw=oiOrange] ($(s5.south)+(-0.70,0)$) -- ++(0,-0.75) -| ($(s2.south)+(0.50,0)$);
+\node[lab, anchor=north, text=oiOrangeDark] at (9.90, -2.23) {round met, not certified: update $\widetilde{\Sigma}_\alpha$ \& design next block ($r\to r+1$)};
+
+% ---- Classical prior safeguard pill under Stage 2 ----
+\node[note, text width=6.1cm] (prior) at (3.10, -3.55) {Optional classical prior $\Sigma_\alpha^{\mathrm{c}}$ enters \textbf{design only}\\(never enters confidence bounds)};
+\coordinate (p_top) at ($(s2.south)+(-0.45,0)$);
+\draw[sarr, dashed, draw=oiOrange] (p_top |- prior.north) -- (p_top);
+
+% ---- Outer ADAPT-VQE loop cleanly on bottom right ----
+\node[apill, text width=9.0cm] (adapt) at (12.25, -3.55) {\textbf{\color{oiGreenDark}Outer ADAPT-VQE Loop:} append $G_{m+1}=F_k$, reoptimize $\bm\theta$ (exact BFGS) $\to$ next iteration $\ket{\psi_{m+1}}$};
+\coordinate (a_top) at ($(s5.south)+(0.30,0)$);
+\draw[arr, draw=oiGreen] (a_top) -- node[lab, pos=0.52, right, text=oiGreenDark] {certified} (a_top |- adapt.north);
+\end{tikzpicture}

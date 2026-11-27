@@ -381,11 +381,18 @@ def pivot_setup(problem, case: str, classes: str, assign: str = "split", splitti
             "structure": describe_pivot(structure, library)}
 
 
-def block_setup(problem, size: int, splitting: bool = False):
+def block_setup(problem, size: int, splitting: bool = False, *, qwc_order: str = "weight"):
     """Block-wise commuting contexts of ``size`` qubits, the oracle moments and the designs on them."""
     blocks = contiguous_blocks(problem.n_qubits, size)
-    groups = block_commuting_groups(problem.universal_support, blocks)
-    library = build_context_library(problem, "canonical", groups=groups, blocks=blocks)
+    if size == 1 and qwc_order == "linf":
+        from contexts import coefficient_linf, qwc_groups
+
+        linf_w = {lbl: float(w) for lbl, w in zip(problem.universal_support, coefficient_linf(problem, len(problem.universal_support)))}
+        groups = qwc_groups(problem.universal_support, weights=linf_w)
+        library = build_context_library(problem, "linf", groups=groups, blocks=blocks)
+    else:
+        groups = block_commuting_groups(problem.universal_support, blocks)
+        library = build_context_library(problem, "canonical", groups=groups, blocks=blocks)
     oracle = moments_for(library, problem.evaluator.state)
     base = build_fragment_problems(problem, library, oracle, "II-0")
     reference = build_fragment_problems(problem, library, oracle, "II-A") if splitting else base
