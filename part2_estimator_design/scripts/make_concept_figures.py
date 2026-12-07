@@ -354,17 +354,17 @@ def make_bernstein_intuition(out_pdf: Path, preview_png: Path | None = None):
     ax1.yaxis.set_major_locator(FixedLocator([1e-3, 1e-2, 1e-1, 1e0]))
     ax1.yaxis.set_minor_locator(LogLocator(base=10.0, subs=np.arange(2, 10) * 0.1, numticks=12))
     ax1.yaxis.set_minor_formatter(NullFormatter())
-    ax1.set_ylabel(r"Density $p(y)$", fontsize=7.6)
-    ax1.set_title("(a) Smaller variance, wider support", fontsize=7.9,
-                  fontweight="bold", color=DARK, loc="left", pad=27)
+    ax1.set_ylabel(r"Density $p(y)$", fontsize=8.0)
+    ax1.set_title("(a) Smaller variance, wider support", fontsize=8.3,
+                  fontweight="bold", color=DARK, loc="left", pad=29)
     ax1.spines["top"].set_visible(False)
     ax1.spines["right"].set_visible(False)
-    ax1.tick_params(labelsize=7.1)
+    ax1.tick_params(labelsize=7.5)
     # Put Compact first in legend order, placed cleanly above Panel (a) with zero curve overlap
     handles, labels = ax1.get_legend_handles_labels()
     ax1.legend(handles[::-1], labels[::-1], frameon=False,
-               fontsize=6.8, loc="lower left",
-               bbox_to_anchor=(0.0, 1.01), handlelength=2.1, borderpad=0.1,
+               fontsize=7.3, loc="lower left",
+               bbox_to_anchor=(0.0, 1.01), handlelength=2.2, borderpad=0.1,
                labelspacing=0.22)
 
     # Borderless shared-x strip directly beneath Panel (a) holding support-width bars and x-axis label
@@ -375,56 +375,61 @@ def make_bernstein_intuition(out_pdf: Path, preview_png: Path | None = None):
     ax_bar.tick_params(axis="x", which="both", bottom=False, top=False, labelbottom=False)
 
     ybA = 0.78
-    ax_bar.plot([-L_A, L_A], [ybA, ybA], color=GREEN, lw=1.4, zorder=5)
-    ax_bar.plot([-L_A, -L_A], [ybA - 0.11, ybA + 0.11], color=GREEN, lw=1.15, zorder=5)
-    ax_bar.plot([L_A, L_A], [ybA - 0.11, ybA + 0.11], color=GREEN, lw=1.15, zorder=5)
+    ax_bar.plot([-L_A, L_A], [ybA, ybA], color=GREEN, lw=1.5, ls="-", zorder=5)
+    ax_bar.plot([-L_A, -L_A], [ybA - 0.11, ybA + 0.11], color=GREEN, lw=1.2, zorder=5)
+    ax_bar.plot([L_A, L_A], [ybA - 0.11, ybA + 0.11], color=GREEN, lw=1.2, zorder=5)
     ax_bar.text(L_A + 0.18, ybA, rf"$B={B_A:.0f}$", ha="left", va="center",
-                fontsize=7.0, color=GREEN, fontweight="bold")
+                fontsize=7.4, color=GREEN, fontweight="bold")
 
     ybB = 0.36
-    ax_bar.plot([-L_B, L_B], [ybB, ybB], color=ORANGE, lw=1.4, zorder=5)
-    ax_bar.plot([-L_B, -L_B], [ybB - 0.11, ybB + 0.11], color=ORANGE, lw=1.15, zorder=5)
-    ax_bar.plot([L_B, L_B], [ybB - 0.11, ybB + 0.11], color=ORANGE, lw=1.15, zorder=5)
+    ax_bar.plot([-L_B, L_B], [ybB, ybB], color=ORANGE, lw=1.5, ls="--", zorder=5)
+    ax_bar.plot([-L_B, -L_B], [ybB - 0.11, ybB + 0.11], color=ORANGE, lw=1.2, zorder=5)
+    ax_bar.plot([L_B, L_B], [ybB - 0.11, ybB + 0.11], color=ORANGE, lw=1.2, zorder=5)
     ax_bar.text(0.0, ybB - 0.21, rf"Bounded support $[-B/2,\, +B/2]$ ($B={B_B:.0f}$)",
-                ha="center", va="top", fontsize=6.8, color=ORANGE)
-    ax_bar.set_xlabel(r"Single-shot fragment outcome $y$", fontsize=7.6, labelpad=11)
+                ha="center", va="top", fontsize=7.2, color=ORANGE)
+    ax_bar.set_xlabel(r"Single-shot fragment outcome $y$", fontsize=8.0, labelpad=12)
 
-    bar_h = 0.28
+    bar_h = 0.29
     y_asym = 1.05
     y_eb = 0.15
 
-    ax2.barh(y_asym + bar_h / 2 + 0.02, r_g_A, height=bar_h, color=GREEN, alpha=0.88, zorder=3)
-    ax2.barh(y_asym - bar_h / 2 - 0.02, r_g_B, height=bar_h, color=ORANGE,
-             hatch=None, alpha=0.88, zorder=3)
+    # Consistent visual language with panel (a) and grayscale-safe without hatching:
+    # Compact = solid dark-teal bar; Wide-range = pale-orange tint with crisp dashed orange border.
+    WIDE_FILL = "#FCE6D4"
+    ax2.barh(y_asym + bar_h / 2 + 0.02, r_g_A, height=bar_h,
+             facecolor=GREEN, edgecolor=GREEN, lw=1.0, alpha=0.88, zorder=3)
+    ax2.barh(y_asym - bar_h / 2 - 0.02, r_g_B, height=bar_h,
+             facecolor=WIDE_FILL, edgecolor=ORANGE, lw=1.35, ls="--", zorder=3)
 
-    ax2.barh(y_eb + bar_h / 2 + 0.02, r_eb_A, height=bar_h, color=GREEN, alpha=0.88, zorder=3)
-    ax2.barh(y_eb - bar_h / 2 - 0.02, r_eb_B, height=bar_h, color=ORANGE,
-             hatch=None, alpha=0.88, zorder=3)
+    ax2.barh(y_eb + bar_h / 2 + 0.02, r_eb_A, height=bar_h,
+             facecolor=GREEN, edgecolor=GREEN, lw=1.0, alpha=0.88, zorder=3)
+    ax2.barh(y_eb - bar_h / 2 - 0.02, r_eb_B, height=bar_h,
+             facecolor=WIDE_FILL, edgecolor=ORANGE, lw=1.35, ls="--", zorder=3)
 
-    ax2.text(r_g_A + 0.008, y_asym + bar_h / 2 + 0.02, rf"$\pm {r_g_A:.2f}$",
-             va="center", ha="left", fontsize=6.6, color=GREEN, fontweight="bold")
-    ax2.text(r_g_B + 0.008, y_asym - bar_h / 2 - 0.02, rf"$\pm {r_g_B:.2f}$ (narrower)",
-             va="center", ha="left", fontsize=6.5, color=ORANGE)
+    ax2.text(r_g_A + 0.010, y_asym + bar_h / 2 + 0.02, rf"$\pm {r_g_A:.2f}$",
+             va="center", ha="left", fontsize=7.4, color=GREEN, fontweight="bold")
+    ax2.text(r_g_B + 0.010, y_asym - bar_h / 2 - 0.02, rf"$\pm {r_g_B:.2f}$ (narrower)",
+             va="center", ha="left", fontsize=7.4, color=ORANGE)
 
-    ax2.text(r_eb_A + 0.008, y_eb + bar_h / 2 + 0.02, rf"$\pm {r_eb_A:.2f}$",
-             va="center", ha="left", fontsize=6.6, color=GREEN, fontweight="bold")
-    ax2.text(r_eb_B + 0.008, y_eb - bar_h / 2 - 0.02,
+    ax2.text(r_eb_A + 0.010, y_eb + bar_h / 2 + 0.02, rf"$\pm {r_eb_A:.2f}$",
+             va="center", ha="left", fontsize=7.4, color=GREEN, fontweight="bold")
+    ax2.text(r_eb_B + 0.010, y_eb - bar_h / 2 - 0.02,
              rf"$\pm {r_eb_B:.2f}$ ({r_eb_B/r_eb_A:.1f}$\times$ wider)",
-             va="center", ha="left", fontsize=6.5, color=ORANGE, fontweight="bold")
+             va="center", ha="left", fontsize=7.4, color=ORANGE, fontweight="bold")
 
     ax2.set_yticks([y_eb, y_asym])
     ax2.set_yticklabels([r"Finite EB" + "\n" + r"($\sigma$ and $B$)",
-                         r"Asymptotic" + "\n" + r"($\sigma$ only)"], fontsize=7.0)
-    ax2.set_xlim(0.0, 0.58)
-    ax2.set_ylim(-0.30, 1.50)
-    ax2.set_xticks([0.0, 0.1, 0.2, 0.3, 0.4, 0.5])
-    ax2.set_xlabel(r"Confidence half-width $R$  ($n_{\mathrm{s}} = 1{,}000$ shots)", fontsize=7.5)
-    ax2.set_title("(b) Resulting interval half-width", fontsize=7.8,
+                         r"Asymptotic" + "\n" + r"($\sigma$ only)"], fontsize=7.5)
+    ax2.set_xlim(0.0, 0.66)
+    ax2.set_ylim(-0.32, 1.52)
+    ax2.set_xticks([0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+    ax2.set_xlabel(r"Confidence half-width $R$  ($n_{\mathrm{s}} = 1{,}000$ shots)", fontsize=7.9)
+    ax2.set_title("(b) Resulting interval half-width", fontsize=8.2,
                   fontweight="bold", color=DARK, loc="left", pad=5)
     ax2.grid(True, axis="x", color="#E6EBEF", lw=0.65, zorder=0)
     ax2.spines["top"].set_visible(False)
     ax2.spines["right"].set_visible(False)
-    ax2.tick_params(labelsize=7.0)
+    ax2.tick_params(labelsize=7.5)
 
     fig.subplots_adjust(left=0.225, right=0.975, top=0.94, bottom=0.105)
     out_pdf.parent.mkdir(parents=True, exist_ok=True)

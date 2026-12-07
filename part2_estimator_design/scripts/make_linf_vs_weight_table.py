@@ -107,6 +107,7 @@ def main():
         rf"{statistics.median(r_fl0):.2f} ({min(r_fl0):.2f}--{max(r_fl0):.2f}) & "
         rf"{statistics.median(r_fl1):.2f} ({min(r_fl1):.2f}--{max(r_fl1):.2f}) \\"
     )
+    GEN.mkdir(parents=True, exist_ok=True)
     out = GEN / "gs_linf_vs_weight_body.tex"
     out.write_text("\n".join(lines) + "\n\\bottomrule\n", encoding="utf-8", newline="\n")
     print(f"Wrote {out}")

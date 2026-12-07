@@ -18,6 +18,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 PD = ROOT / "runs" / "reframe_pd"
 GEN = ROOT.parent / "reports" / "generated"
+GEN.mkdir(parents=True, exist_ok=True)
 BASE_SEED = 20261116
 
 
@@ -90,7 +91,7 @@ def gen_b3_singlet() -> None:
             lines.append(
                 f"{lbl} & {pool_m} & {fmt_int(n_ctx)} & {rlbl} & {iters:.1f} & "
                 f"{fmt_sci(se_a.mean())} & {fmt_sci(cs_a.mean())} & {alt_cell} & "
-                f"{rat:.2f}{dag_cs} [{lo:.2f}, {hi:.2f}] & {cap_se}/{cap_cs} \\\\"
+                f"{rat:.2f}{dag_cs} [{lo:.2f}, {hi:.2f}] & {cap_se}/{cap_alt}/{cap_cs} \\\\"
             )
     (GEN / "gs_b3_singlet_body.tex").write_text("\n".join(lines) + "\n\\bottomrule\n", encoding="utf-8")
     print(f"Wrote gs_b3_singlet_body.tex ({len(lines)} lines)")

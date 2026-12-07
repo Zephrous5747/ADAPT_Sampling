@@ -287,7 +287,7 @@ def draw(g: dict) -> None:
     ax.axvline(1.0, color="black", lw=1.8, zorder=2)
     CALLOUT = {
         ("ig_se", "c"): (5.5, 0.0, "left", "center"),
-        ("se_cs", "a"): (-1.0, 5.5, "right", "bottom"),
+        ("se_cs", "a"): (-4.0, 5.5, "right", "bottom"),
         ("se_cs", "b"): (-6.5, 0.0, "right", "center"),
     }
     for (key, label, grp), y in zip(rows, ypos):
@@ -345,8 +345,9 @@ def draw(g: dict) -> None:
     handles = [Line2D([], [], marker=markers[k], ls="none", color=colors[k], ms=6.0, label=n)
                for k, n in (("H4", "H$_4$"), ("LiH", "LiH"), ("BeH2", "BeH$_2$"), ("H2O", "H$_2$O"), ("CAS", "CAS(8e,8o)"))]
     handles.append(Line2D([], [], marker="|", ls="none", color="black", ms=10.0, mew=2.6, label="median"))
-    handles.append(Line2D([], [], marker="o", ls="none", mfc="white", mec=RED, mew=1.5, ms=6.0, label="ringed: <1 (a\u2013c: Sec. IV B)"))
-    fig.legend(handles=handles, ncol=7, frameon=False, loc="center", bbox_to_anchor=(0.5, fy(AX_B_TOP + AX_B_H + 0.96)), fontsize=8.6, handletextpad=0.3, columnspacing=0.85)
+    handles.append(Line2D([], [], color="#888888", lw=2.2, label="range"))
+    handles.append(Line2D([], [], marker="o", ls="none", mfc="white", mec=RED, mew=1.5, ms=6.0, label="ringed: <1 (a\u2013c: see caption)"))
+    fig.legend(handles=handles, ncol=8, frameon=False, loc="center", bbox_to_anchor=(0.5, fy(AX_B_TOP + AX_B_H + 0.96)), fontsize=8.5, handlelength=1.2, handletextpad=0.3, columnspacing=0.65)
     fig.text(0.012, fy(T_B), "(b)", fontsize=10.5, fontweight="bold", va="top")
 
     fig.savefig(FIG / "fig_gs_hierarchy.pdf", bbox_inches="tight")

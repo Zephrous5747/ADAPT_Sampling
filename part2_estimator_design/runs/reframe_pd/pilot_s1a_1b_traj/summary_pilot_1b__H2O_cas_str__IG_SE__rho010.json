@@ -1,0 +1,20 @@
+{
+  "H2O_cas_str__IG_SE__rho010": {
+    "bfgs_failures": 0,
+    "block_failures": 0,
+    "cap_hits": 0,
+    "ended_counts": {
+      "max_generators": 1
+    },
+    "fallback_designs": 0,
+    "fallback_selections": 0,
+    "history_failures": 0,
+    "interval_conflicts": 0,
+    "invalid_designs": 0,
+    "mean_final_error": 0.0037375997371782432,
+    "mean_iterations": 40.0,
+    "mean_shots": 94380174736.0,
+    "mean_wall_s": 75144.32,
+    "n": 1
+  }
+}

@@ -53,16 +53,22 @@ def main() -> None:
     print(len(states), "states", f"(grouping={args.grouping})", flush=True)
     out = args.out or ROOT / "reframe" / "summaries" / "state_gaps.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
+    existing: dict[str, dict] = {}
+    if out.exists():
+        with open(out, newline="") as handle:
+            for r in csv.DictReader(handle):
+                existing[r["state"]] = r
     rows = []
     with Pool(args.workers) as pool:
         for row in pool.imap_unordered(one, [(s, args.grouping) for s in states]):
             rows.append(row)
+            existing[row["state"]] = row
             print(row["state"], "gap %.3f" % row["rel_gap"], "contexts/product %.2f" % row["mean_contexts_per_product"], "CZ %.1f" % row["mean_two_qubit"], flush=True)
-    rows.sort(key=lambda r: r["state"])
+    merged = sorted(existing.values(), key=lambda r: r["state"])
     with open(out, "w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows(merged)
     print("wrote", out)
 
 

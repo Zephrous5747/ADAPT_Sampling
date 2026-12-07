@@ -1,0 +1,56 @@
+{
+  "BeH2_r133_ADAPT4__REHOME_COV__rho010": {
+    "certified": 30,
+    "invalid_designs": 0,
+    "max_rss_mb": 3000.4453125,
+    "mean_shots": 106149486.93333334,
+    "mean_wall_s": 185.0948119658647,
+    "n": 30,
+    "wrong_rho": 0
+  },
+  "BeH2_r133_ADAPT4__REHOME_COV__strict": {
+    "certified": 30,
+    "invalid_designs": 0,
+    "max_rss_mb": 2996.09765625,
+    "mean_shots": 138551138.13333333,
+    "mean_wall_s": 192.79031731703435,
+    "n": 30,
+    "wrong_rho": 0
+  },
+  "BeH2_r133_ADAPT4__REHOME_N__rho010": {
+    "certified": 30,
+    "invalid_designs": 0,
+    "max_rss_mb": 3000.8828125,
+    "mean_shots": 105811758.93333334,
+    "mean_wall_s": 86.32935398543681,
+    "n": 30,
+    "wrong_rho": 0
+  },
+  "BeH2_r133_ADAPT4__REHOME_N__strict": {
+    "certified": 30,
+    "invalid_designs": 0,
+    "max_rss_mb": 2900.11328125,
+    "mean_shots": 135559488.0,
+    "mean_wall_s": 89.48498745396888,
+    "n": 30,
+    "wrong_rho": 0
+  },
+  "BeH2_r133_ADAPT4__SG_SE__rho010": {
+    "certified": 30,
+    "invalid_designs": 0,
+    "max_rss_mb": 2940.99609375,
+    "mean_shots": 143350272.0,
+    "mean_wall_s": 49.05053928906758,
+    "n": 30,
+    "wrong_rho": 0
+  },
+  "BeH2_r133_ADAPT4__SG_SE__strict": {
+    "certified": 30,
+    "invalid_designs": 0,
+    "max_rss_mb": 2831.984375,
+    "mean_shots": 153810410.66666666,
+    "mean_wall_s": 50.066129663957206,
+    "n": 30,
+    "wrong_rho": 0
+  }
+}

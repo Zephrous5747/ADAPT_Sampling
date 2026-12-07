@@ -358,7 +358,7 @@ def policy_facts_and_figure() -> None:
                 ax.text(star + (-0.03 if star > 0.6 else 0.04), 0.93, rf"$\rho^\ast={star:g}$", color=BLUE, fontsize=8.6, fontweight="bold", transform=ax.get_xaxis_transform(), va="top",
                         ha="right" if star > 0.6 else "left")
             ax.set_yscale("log")
-            ax.set_ylim(0.75, 4.0)
+            ax.set_ylim(0.75, 4.6)
             ax.yaxis.set_major_locator(FixedLocator([0.8, 1, 1.5, 2, 3]))
             ax.yaxis.set_major_formatter(ScalarFormatter())
             ax.yaxis.set_minor_formatter(NullFormatter())
@@ -383,7 +383,7 @@ def policy_facts_and_figure() -> None:
                Line2D([], [], color=GREEN, marker="^", ls="-.", lw=2.0, ms=5.8, label=r"random in the $\tau$-set"),
                Line2D([], [], color=PINK, ls="--", lw=2.0, label="largest one-parameter\nlowering"),
                Line2D([], [], color="0.55", lw=4, alpha=0.5, label="within 3% of\nexact ADAPT"),
-               Line2D([], [], color=BLUE, marker="o", mfc="white", mew=1.4, ms=5.5, ls="none", label="open: <100% reached\ntarget (shares in h, i; Table S15)")]
+               Line2D([], [], color=BLUE, marker="o", mfc="white", mew=1.4, ms=5.5, ls="none", label="open: <100% reached\ntarget (shares in h, i; SI Table)")]
     key.legend(handles=entries, loc="center", ncol=3, frameon=False, fontsize=8.8, handlelength=2.2, borderaxespad=0, columnspacing=1.5, labelspacing=0.6)
     fig.savefig(FIG / "fig_dose.pdf", bbox_inches="tight")
     fig.savefig(FIG / "fig_dose.png", dpi=200, bbox_inches="tight")

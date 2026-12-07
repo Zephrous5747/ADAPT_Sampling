@@ -40,7 +40,7 @@ EXCLUDE = (
     "part2_estimator_design/runs/stage1b_checks/smoke.json",
 )
 EXCLUDE_PREFIX = (
-    "All in one/", "Claude outputs/", "reports/_superseded/", "reports/shareable/", "dist/", "reports/review_",
+    "Claude outputs/", "reports/_superseded/", "reports/shareable/", "dist/", "reports/review_",
     "part2_estimator_design/logs/", "part2_estimator_design/runs/reframe_pilot/", "part2_estimator_design/runs/reframe_smoke/",
 )
 FORBIDDEN = [re.compile(p) for p in (r"zephrous", r"rrg-izmaylov", r"/scratch/[a-z]+/", r"C:\\Users\\", r"/home/[a-z]+/", r"/root/venvs")]

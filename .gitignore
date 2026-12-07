@@ -47,7 +47,6 @@ Claude outputs/
 
 # Accidental duplicate: byte-identical to the current report despite its name
 reports/part1_fixed_gradient_measurement_report_original.tex
-All in one
 
 # Part II: Trillium/cluster and workstation-run scripts, job files and their logs are site-specific and kept local
 part2_estimator_design/cluster/

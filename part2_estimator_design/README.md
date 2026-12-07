@@ -452,22 +452,24 @@ Complete manuscript and SI table/figure provenance:
 | Main Figs. 1 & 3 (toy circuits, EB intuition) | `scripts/make_concept_figures.py` | Analytic concept figures |
 | Main Fig. 2 & SI Fig. S1 (workflows) | TikZ sources (`reports/figures/fig_workflow_gs.tex`, `fig_workflow_full.tex`) | Protocol specification |
 | Main Fig. 4 (method hierarchy) | `scripts/reframe_hierarchy.py` | `runs/reframe_pd/`, `runs/reframe_linf/` |
-| Main Fig. 5 (measured trajectories) | `scripts/reframe_paper_results.py` | `runs/reframe_pd/traj_li/` ($\rho=0$), `runs/reframe_pd/traj_lo/` ($\rho>0$), `runs/reframe_linf/traj_li/` (SG-FULL) |
+| Main Fig. 5 (measured trajectories) | `scripts/reframe_paper_results.py` | `runs/reframe_pd/traj_li/` ($\rho=0$), `runs/reframe_pd/traj_lo/` ($\rho>0$, incl. matched `FC_FULL`) |
 | SI Fig. S2 (injected-error dose curves) | `scripts/paper_a_trajectory_results.py` | `runs/energy_policies*` |
 | SI Table S1 (molecules & exact energies) | `scripts/build_problems.py` & `scripts/export_cas_orbitals.py` | `.cache/` exact FCI/CASCI & archived `runs/H2O_dz8o_{eq,str}_HF/` integrals + ADAPT CSVs |
 | SI Table S2 (full-relaxation lowering) | `scripts/reframe_paper_results.py` (`reports/generated/lowering_s1_table.tex`; raw CSVs from `scripts/features_energy_lowering.py`) | `runs/features_s1/`, `runs/features/` |
 | SI Table S3 (Ref. Huang & Izmaylov repro) | `scripts/reproduce_huang_izmaylov.py` + `scripts/reframe_paper_results.py` (`gs_hi_body.tex`) | `runs/paper_a/huang_izmaylov_reproduction_*.csv` |
-| SI Tables S4–S5, S7, S9–S11, S14, S16–S21, S24–S31 | `scripts/sync_pd_to_reports.py` | `runs/reframe_pd/` (`fixed_core`, `fixed_cas`, `aux_*`, `traj_li`, `traj_lo`), `runs/reframe_linf/`, `runs/reframe_linf_cvx/` |
+| SI Tables S4–S5, S7, S9–S11, S14, S16–S21, S24–S31 | `scripts/sync_pd_to_reports.py` | `runs/reframe_pd/` (`fixed_core`, `fixed_cas`, `igse_pruned`, `exp2_fcmass`, `pilot3_fcl2`, `aux_*`, `traj_li`, `traj_lo`), `runs/reframe_linf/`, `runs/reframe_linf_cvx/` |
 | SI Table S6 (wt vs. $\ell_\infty$ shared FC) | `scripts/make_linf_vs_weight_table.py` (`gs_linf_vs_weight_body.tex`) | `runs/reframe_v2/`, `runs/reframe_v4/`, `runs/reframe_linf/` |
 | SI Table S8 (wt vs. Crawford IG-SE) | Formatted in `reports/si_gs_results.tex` from paired runs | `runs/reframe_v4_ig/` (wt, trials 0--29), `runs/reframe_linf/aux_igse_mass/` (Crawford) |
-| SI Table S12 (40-step CAS trajectory) | Manually tabulated in `reports/si_gs_results.tex` directly from JSONL logs | `runs/reframe_pd/traj_cas/` |
+| SI Table S12 (40-step CAS trajectory) | Manually tabulated in `reports/si_gs_results.tex` directly from JSONL logs (`scripts/sync_pilot_s1a_to_si.py` for IG rows) | `runs/reframe_pd/traj_cas/`, `runs/reframe_pd/pilot_s1a_1b_traj/` |
 | SI Table S13 (isolated component costs) | `scripts/jctc_r2_experiments.py` (formatted in `si_gs_results.tex`) | `runs/reframe_pd/aux_r2/` |
 | SI Table S15 (injected-error ratios) | `scripts/reframe_paper_results.py` (`gs_dose_body.tex`) | `runs/energy_policies*` |
 | SI Tables S22–S23 (singlet-UCCSD, N$_2$/adaptive-$\nu$) | `scripts/sync_r4_tables.py` | `runs/reframe_pd/b3_singlet.json`, `runs/reframe_pd/b4_n2_unified.json` |
+| SI Table S32 (noisy MC summary) | Formatted in `reports/si_gs_results.tex` from `pilot_stage1b_checks.py` | `runs/reframe_pd/stage1b_checks/stage1b_checks.json` |
+| SI Tables S33–S34 (within-arm IG splitting, Round-1 zero-splitting re-homing) | `scripts/sync_pilot_s1a_to_si.py` (`gs_ig_fw_body.tex`, `gs_rehome_zero_body.tex`) | `runs/reframe_pd/pilot_s1a_igfw/`, `runs/reframe_pd/pilot_s1a_rehome/` |
 
 Unified runner flags for reproducing production runs:
 - Fixed states (`scripts/reframe_run.py`): `--grouping fc_linf --split-mode convex --prune-dead --restart-ratio 0 --batch-fix` (add `--leader-out` for $\rho>0$).
-- Measured trajectories (`scripts/reframe_traj_run.py`): `--fc-order linf --split-mode convex --prune-dead --restart-ratio 0` (`batch-fix` is on by default; pass `--no-batch-fix` to disable, and `--leader-out` for $\rho>0$).
-- Round-2 audits (`scripts/jctc_r2_experiments.py`, Freedman quadrature, deferred splitting, Fenchel duality, isolated timings): `JCTC_R2_GROUPING=fc_linf JCTC_R2_SPLIT_MODE=convex JCTC_R2_PRUNE_DEAD=1` with `--out runs/reframe_pd/aux_r2`.
-- Round-4 suites (`scripts/jctc_r4_b3_spin_adapted.py` -> `runs/reframe_pd/b3_singlet.json`; `scripts/jctc_r4_b4_multiref_nu.py` -> `runs/reframe_pd/b4_n2_unified.json`): `--fc-order linf --split-mode convex --prune-dead`.
-- Supporting pilots tracked in `scripts/`: `pilot_c_betting_gk.py` (`PrPl-EB` and asymptotic Gaussian transferability), `pilot_bk_rehome_regroup.py` (`REHOME`/`REGROUP` consolidation), and `pilot_stage1b_checks.py` (readout CZ noise sweep and `PrPl-EB` unconstrained check).
+- Measured trajectories (`scripts/reframe_traj_run.py`): `--fc-order linf --split-mode convex --prune-dead --restart-ratio 0` (`batch-fix` is on by default; pass `--no-batch-fix` to disable, and `--leader-out --full-dominance` for $\rho>0$).
+- Round-2 audits (`scripts/jctc_r2_experiments.py`, Freedman quadrature, deferred splitting, Fenchel duality, isolated timings): `JCTC_R2_GROUPING=fc_linf JCTC_R2_SPLIT_MODE=convex JCTC_R2_PRUNE_DEAD=1 JCTC_R2_OUT_DIR=runs/reframe_pd/aux_r2`.
+- Round-4 suites (`scripts/jctc_r4_b3_spin_adapted.py` -> `runs/reframe_pd/b3_singlet.json`; `scripts/jctc_r4_b4_multiref_nu.py` -> `runs/reframe_pd/b4_n2_unified.json`): `--fc-order linf --split-mode convex --prune-dead --methods FC_SE FC_SE_ALT FC_SE_CS_DATA` (for `b3_singlet`).
+- Supporting pilots tracked in `scripts/`: `pilot_c_betting_gk.py` (`PrPl-EB` and asymptotic Gaussian transferability), `pilot_bk_rehome_regroup.py` (`REHOME`/`REGROUP` consolidation), `pilot_stage1b_checks.py` (readout CZ noise sweep and `PrPl-EB` unconstrained check), `pilot_stage1a_igfw_rehome.py` (Pilots 1A & 2: private within-arm IG splitting and Round-1 zero-splitting re-homing), and `pilot_stage1a_1b_traj.py` (Pilot 1B: 40-step stretched CAS `IG-SE`/`IG-SE-FW` trajectory).

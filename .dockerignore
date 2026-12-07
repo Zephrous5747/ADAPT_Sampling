@@ -1,7 +1,6 @@
 .git
 **/__pycache__
 **/.pytest_cache
-All in one
 Claude outputs
 reports
 part1_full_reproducibility_package/data

@@ -1,0 +1,56 @@
+{
+  "LiH_r30_ADAPT5__REHOME_COV__rho010": {
+    "certified": 30,
+    "invalid_designs": 0,
+    "max_rss_mb": 538.20703125,
+    "mean_shots": 881031709.8666667,
+    "mean_wall_s": 73.1091662789695,
+    "n": 30,
+    "wrong_rho": 0
+  },
+  "LiH_r30_ADAPT5__REHOME_COV__strict": {
+    "certified": 30,
+    "invalid_designs": 0,
+    "max_rss_mb": 534.7421875,
+    "mean_shots": 822382161.0666667,
+    "mean_wall_s": 74.2453210161378,
+    "n": 30,
+    "wrong_rho": 0
+  },
+  "LiH_r30_ADAPT5__REHOME_N__rho010": {
+    "certified": 30,
+    "invalid_designs": 0,
+    "max_rss_mb": 533.9375,
+    "mean_shots": 913056044.8,
+    "mean_wall_s": 56.66159747493221,
+    "n": 30,
+    "wrong_rho": 0
+  },
+  "LiH_r30_ADAPT5__REHOME_N__strict": {
+    "certified": 30,
+    "invalid_designs": 0,
+    "max_rss_mb": 530.08984375,
+    "mean_shots": 877178720.0,
+    "mean_wall_s": 56.817579512511536,
+    "n": 30,
+    "wrong_rho": 0
+  },
+  "LiH_r30_ADAPT5__SG_SE__rho010": {
+    "certified": 30,
+    "invalid_designs": 0,
+    "max_rss_mb": 534.7421875,
+    "mean_shots": 1366683017.6,
+    "mean_wall_s": 36.66411047826987,
+    "n": 30,
+    "wrong_rho": 0
+  },
+  "LiH_r30_ADAPT5__SG_SE__strict": {
+    "certified": 30,
+    "invalid_designs": 0,
+    "max_rss_mb": 502.859375,
+    "mean_shots": 1294095878.4,
+    "mean_wall_s": 35.27997021446742,
+    "n": 30,
+    "wrong_rho": 0
+  }
+}

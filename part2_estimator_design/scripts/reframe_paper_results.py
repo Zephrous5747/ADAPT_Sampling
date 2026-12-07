@@ -225,7 +225,7 @@ RHO = (
     ("rho020", "#E69F00", "D", ":", r"$\rho=0.2$"),
 )
 METHOD_COLORS = {"FC_SE": BLUE, "FC_SE_CS_DATA": GREEN}
-fig = plt.figure(figsize=(8.2, 3.60))
+fig = plt.figure(figsize=(7.4, 3.30))
 outer = fig.add_gridspec(1, 2, width_ratios=[2.0, 1.65], wspace=0.34, top=0.78, bottom=0.19, left=0.08, right=0.99)
 left_gs = outer[0, 0].subgridspec(1, 2, wspace=0.10)
 axes = [fig.add_subplot(left_gs[0, 0])]
@@ -280,10 +280,10 @@ ARM_CODE = {"SG_SE_CS+P": "FC_SE_CS", "SG_SE_CS": "FC_SE_CS_DATA", "SG_SE": "FC_
 # Dodge ordered cheapest-left -> costliest-right (-0.24 -> +0.24) so downward-sloping lines never
 # create an optical illusion where a cheaper rightmost curve appears visually above costlier curves.
 for arm, color, marker, ls, off, name in (
-    ("SG_SE_CS+P", RED, "s", ":", -0.24, "SG-SE-CS+prior"),
-    ("SG_SE_CS", GREEN, "o", "-", -0.08, "SG-SE-CS"),
-    ("SG_SE", BLUE, "D", "--", 0.08, "SG-SE"),
-    ("SG_FULL", SLATE, "^", "-.", 0.24, "SG-FULL"),
+    ("SG_SE_CS+P", RED, "s", ":", -0.33, "SG-SE-CS+prior"),
+    ("SG_SE_CS", GREEN, "o", "-", -0.11, "SG-SE-CS"),
+    ("SG_SE", BLUE, "D", "--", 0.11, "SG-SE"),
+    ("SG_FULL", SLATE, "^", "-.", 0.33, "SG-FULL"),
 ):
     first = True
     code = ARM_CODE[arm]

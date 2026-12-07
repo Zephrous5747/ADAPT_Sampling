@@ -23,6 +23,7 @@ PD = ROOT / "runs" / "reframe_pd"
 LINF = ROOT / "runs" / "reframe_linf"
 CVX = ROOT / "runs" / "reframe_linf_cvx"
 GEN = ROOT.parent / "reports" / "generated"
+GEN.mkdir(parents=True, exist_ok=True)
 
 STATE_ORDER = [
     ("H4_a1_ADAPT3", r"H$_4$ 1.0~\AA, ADAPT 3"),
@@ -853,9 +854,13 @@ for st in fcmass_states:
         cs_inf = float(shots_arr(cs_inf_r).mean())
         pr_inf = float(shots_arr(pr_inf_r).mean())
         se_m1, cs_m1, pr_m1 = shots_arr(se_l1).mean(), shots_arr(cs_l1).mean(), shots_arr(pr_l1).mean()
+        se_l2 = load_jsonl_glob(str(PD / "pilot3_fcl2" / f"{st}__FC_SE__{sid}_fcl2.jsonl"))
+        cs_l2 = load_jsonl_glob(str(PD / "pilot3_fcl2" / f"{st}__FC_SE_CS_DATA__{sid}_fcl2.jsonl"))
+        r_se_l2 = f"{se_inf / shots_arr(se_l2).mean():.2f}" if se_l2 else "--"
+        r_cs_l2 = f"{cs_inf / shots_arr(cs_l2).mean():.2f}" if cs_l2 else "--"
         fcmass_lines.append(
             f"{SHORT_LABELS[st]} & {rlbl} & {len(cs_l1)} & {fmt_sci(se_inf)} & {fmt_sci(se_m1)} & {se_inf/se_m1:.2f} & "
-            f"{fmt_sci(cs_inf)} & {fmt_sci(cs_m1)} & {cs_inf/cs_m1:.2f} & {pr_inf/pr_m1:.2f} \\\\"
+            f"{fmt_sci(cs_inf)} & {fmt_sci(cs_m1)} & {cs_inf/cs_m1:.2f} & {pr_inf/pr_m1:.2f} & {r_se_l2} & {r_cs_l2} \\\\"
         )
 (GEN / "gs_fcmass_body.tex").write_text("\n".join(fcmass_lines) + "\n\\bottomrule\n", encoding="utf-8")
 print(f"Wrote gs_fcmass_body.tex ({len(fcmass_lines)} rows)")
@@ -1188,9 +1193,10 @@ for idx_sys, (sys_id, sys_lbl) in enumerate(TRAJ_SYS):
             else:
                 r_val, rcell = None, "--"
             reached = sum(bool(x["reached"]) for x in r)
+            cap_str = r"$<1$" if (0.0 < 100 * cap < 0.5) else f"{100*cap:.0f}"
             traj_lines.append(
                 f"{sys_lbl} & {slbl} & {arm_tex} & {n} & {reached} & {its.mean():.2f} & "
-                f"{fmt_sci(tot.mean())} & {fmt_sci(untied)} & {rcell} & {100*cap:.0f} & {100*best:.0f} & "
+                f"{fmt_sci(tot.mean())} & {fmt_sci(untied)} & {rcell} & {cap_str} & {100*best:.0f} & "
                 f"{(f'{100*tie_sh:.0f}' if tie_steps else '--')} \\\\*"
             )
             traj_summary[f"{sys_id}__{sid}__{arm_id}"] = {
