@@ -226,10 +226,10 @@ def make_toy_circuits(out_pdf: Path, preview_png: Path | None = None):
             ax.text(4.14, y2z1, "unused", ha="center", va="center",
                     fontsize=6.7, color=GREY_MUTED, style="italic")
         elif mode == "split":
-            arr(ax, x1, y1z1, ex - 0.06, 2.92, color=BLUE, lw=1.4)
+            arr(ax, x1, y1z1, ex - 0.06, 2.94, color=BLUE, lw=1.4)
             arr(ax, x1, y1z1 - 0.03, ex - 0.06, 1.28, color=BLUE, lw=1.15, ls="--", rad=-0.08)
-            arr(ax, x1, y1z2, ex - 0.06, 2.36, color=SLATE, lw=1.0)
-            arr(ax, x2, y2z1 + 0.03, ex - 0.06, 2.66, color=GREEN, lw=1.15, ls="--", rad=0.08)
+            arr(ax, x1, y1z2, ex - 0.06, 2.62, color=SLATE, lw=1.0)
+            arr(ax, x2, y2z1 + 0.03, ex - 0.06, 2.28, color=GREEN, lw=1.15, ls="--", rad=0.05)
             arr(ax, x2, y2z1, ex - 0.06, 0.98, color=GREEN, lw=1.4)
             arr(ax, x2, y2x2, ex - 0.06, 0.58, color=SLATE, lw=1.0)
         else:

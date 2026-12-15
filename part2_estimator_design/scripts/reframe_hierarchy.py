@@ -186,7 +186,7 @@ def draw(g: dict) -> None:
         "IG": ("IG-SE", "Crawford per-gradient FC;\nSE only (no sharing)", (0, 1, 0), ("SG", "SE", "CS"), "#F1F3F5", "#5C6773", "-", X1, YT),
         "WT": ("SG-SE (weight)$^\\dagger$", "decreasing Pauli-weight FC;\nunpruned matched pair", (1, 1, 0), ("wt", "SE", "CS"), "#F1F3F5", "#5C6773", "--", X1, YM),
         "FULL": ("SG-FULL", "pool $\\ell_\\infty$ shared FC;\nno elimination", (1, 0, 0), ("SG", "SE", "CS"), "#F1F3F5", "#5C6773", "-", X1, YB),
-        "SE": ("SG-SE", "Tier 1: pool $\\ell_\\infty$ SG + SE;\nfixed splitting $\\mathbf{x}^0$", (1, 1, 0), ("SG", "SE", "CS"), "#E2F0F9", "#0072B2", "-", X2, YM),
+        "SE": ("SG-SE", "Tier 1: pool $\\ell_\\infty$ SG + SE;\nfixed-home splitting $\\mathbf{x}^0$", (1, 1, 0), ("SG", "SE", "CS"), "#E2F0F9", "#0072B2", "-", X2, YM),
         "CS": ("SG-SE-CS", "Tier 2: + convex CS;\nmeasured covariances", (1, 1, 1), ("SG", "SE", "CS"), "#E0F4ED", "#009E73", "-", X3, YT),
         "PRIOR": ("SG-SE-CS+prior", "Tier 2: + convex CS;\nclassical-state prior", (1, 1, 1), ("SG", "SE", "CS"), "#FDEEE4", "#D55E00", "-", X3, YM),
         "CS_O": ("Exact covariance", ("CS with true-state cov.\n(n=17 STO-3G; CAS pending)" if cas_oracle_pending else "CS with true-state\ncovariance (reference)"), (1, 1, 1), ("SG", "SE", "CS"), "white", RED if cas_oracle_pending else "#444444", "--", X3, YB),
@@ -222,7 +222,7 @@ def draw(g: dict) -> None:
     arrow("SE", "PRIOR", "se_prior", dya=0.0)
     arrow("SE", "CS_O", "se_oracle", ls="-", col="#5C6773", dya=-3.2, pending=cas_oracle_pending)
     ax.text(X2 + 0.2, 13.0, "Ingredients", fontsize=7.8, fontweight="bold", va="top", ha="left")
-    ax.text(X2 + 0.2, 10.2, "SG  pool $\\ell_\\infty$ ($\\max_i|a_{ij}|$) FC\nSE  successive elimination\nCS  convex coefficient\n      splitting (joint $\\mathbf{x}, \\mathbf{n}$)", fontsize=7.4, va="top", ha="left", linespacing=1.25)
+    ax.text(X2 + 0.2, 10.2, "SG  pool $\\ell_\\infty$ ($\\max_i|a_{ij}|$) FC\nSE  successive elimination\nCS  convex splitting\n      (joint $\\mathbf{x}, \\mathbf{n}$)", fontsize=7.4, va="top", ha="left", linespacing=1.25)
     fig.text(0.012, fy(T_A), "(a)", fontsize=10.5, fontweight="bold", va="top")
 
     # ---------------------------------------------------------------- (b) state-by-state range
@@ -287,7 +287,7 @@ def draw(g: dict) -> None:
     ax.axvline(1.0, color="black", lw=1.8, zorder=2)
     CALLOUT = {
         ("ig_se", "c"): (5.5, 0.0, "left", "center"),
-        ("se_cs", "a"): (-0.5, -4.5, "center", "top"),
+        ("se_cs", "a"): (-3.2, -4.5, "center", "top"),
         ("se_cs", "b"): (-6.5, 0.0, "right", "center"),
     }
     for (key, label, grp), y in zip(rows, ypos):

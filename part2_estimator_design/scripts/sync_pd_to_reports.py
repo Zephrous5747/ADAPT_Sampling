@@ -357,7 +357,7 @@ for sid in ("strict", "rho010"):
 hier_rows = [
     (r"SE only $\to$ SE + SG (IG-SE $\to$ SG-SE)", core_ratios["strict"]["IG/SE"], core_ratios["rho010"]["IG/SE"]),
     (r"SG only $\to$ SE + SG (SG-FULL $\to$ SG-SE)", core_ratios["strict"]["FULL/SE"], core_ratios["rho010"]["FULL/SE"]),
-    (r"SE + SG $\to$ SG-SE-ALT (closed-form splitting)", core_ratios["strict"]["SE/ALT"], core_ratios["rho010"]["SE/ALT"]),
+    (r"SE + SG $\to$ SG-SE-ALT (shot-proportional)", core_ratios["strict"]["SE/ALT"], core_ratios["rho010"]["SE/ALT"]),
     (r"SE + SG $\to$ SG-SE-FW (5-state alternating FW)", fw_ratios["strict"], fw_ratios["rho010"]),
     (r"SE + SG $\to$ SG-SE-CS (measured covariance)", core_ratios["strict"]["SE/CS"], core_ratios["rho010"]["SE/CS"]),
     (r"SE + SG $\to$ SG-SE-CS+prior (classical state)", core_ratios["strict"]["SE/PRIOR"], core_ratios["rho010"]["SE/PRIOR"]),
