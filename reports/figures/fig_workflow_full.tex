@@ -37,7 +37,7 @@
 
 % ---------------------------------------------------------------- classical selection
 \node[qbox, text width=3.55cm] (lib) at (0.0,4.90) {\textbf{Pool $\ell_\infty$ shared FC library}\\[-0.5pt]\footnotesize\color{inkMuted} $\max_i|a_{ij}|$ (fixed $\bm{x}^0$)};
-\node[cbox, text width=3.05cm] (req) at (3.85,4.90) {\textbf{Round $r$ requests}\\[-0.5pt]\footnotesize\color{inkMuted} half-width $>8\epsilon_r$};
+\node[cbox, text width=3.05cm] (req) at (3.85,4.90) {\textbf{Round $r$ requests}\\[-0.5pt]\footnotesize\color{inkMuted} half-width $>8\epsilon_r$\\[-1pt]\footnotesize\color{inkMuted} (start $r=1$, $S=\{1,\dots,M\}$)};
 \node[wide] (design) at (7.80,4.90) {\textbf{Design fresh block}\\[-0.5pt]\footnotesize\color{inkMuted} convex splits $\bm{x}$, counts $\bm{n}$\\[-1pt]\footnotesize\color{oiOrangeDark} (measured cov.\ or classical prior)};
 \node[cbox, text width=3.85cm] (check) at (14.65,4.90) {\textbf{Update estimates}\\[-0.5pt]\footnotesize\color{inkMuted} fragment means \& variances\\[-1pt]\footnotesize\color{inkMuted} (frozen $\bm{x}$; counts double)};
 
@@ -50,8 +50,9 @@
 \node[dec] (cert) at (4.35,0.85) {\textbf{Certified?}\\[-0.5pt]\footnotesize\color{inkMuted} $|S|=1$ or $\rho$-good\\[-1pt]\footnotesize\color{inkMuted} (eq~\ref{M-eq:stop-lo})};
 
 % ---------------------------------------------------------------- ADAPT iteration
-\node[abox, text width=4.65cm] (append) at (4.35,-2.55) {\textbf{Append $G_{m+1}=F_k$}\\[-0.5pt]\textbf{\& reoptimize $\bm\theta$}\\[-0.5pt]\footnotesize\color{inkMuted} exact energy, SciPy BFGS};
-\node[adec] (done) at (10.20,-2.55) {\textbf{Target accuracy}\\[-0.5pt]\footnotesize\color{inkMuted} or horizon?};
+\node[cbox, draw=oiOrange!85!black, text width=3.15cm] (unres) at (-0.15,-2.55) {\textbf{Uncertified exit}\\[-0.5pt]\footnotesize\color{inkMuted} fixed: halt \texttt{unresolved}\\[-1pt]\footnotesize\color{inkMuted} traj.: midpoint $k_{\mathrm{mid}}$};
+\node[abox, text width=4.45cm] (append) at (4.65,-2.55) {\textbf{Append $G_{m+1}=F_k$}\\[-0.5pt]\textbf{\& reoptimize $\bm\theta$}\\[-0.5pt]\footnotesize\color{inkMuted} ($k_{\mathrm{mid}}$ if uncertified); BFGS};
+\node[adec] (done) at (10.35,-2.55) {\textbf{Target accuracy}\\[-0.5pt]\footnotesize\color{inkMuted} or horizon?};
 \node[abox, text width=1.95cm] (stop) at (14.65,-2.55) {\textbf{Stop}};
 
 % ---------------------------------------------------------------- arrows
@@ -59,9 +60,10 @@
 \draw[arr, draw=oiBlueDark] (circ) -- (bits);
 \draw[arr, draw=oiBlueDark] (design.north) -- node[lab, left, xshift=-2pt, text=oiBlueDark] {new block} (cap.south);
 \draw[arr, draw=oiBlueDark] (cap.north) -- node[lab, left, xshift=-2pt, text=oiBlueDark] {yes: live $(U_\alpha,\Delta n_\alpha)$} (circ.south);
-% Cap-hit uncertified exit cleanly around the far left margin to outer loop / unresolved
-\draw[darr, draw=oiOrangeDark] (cap.west) -| (-1.95,-2.55) -- (append.west);
-\node[lab, anchor=south west, align=left, text=oiOrangeDark, fill=white, fill opacity=0.92, text opacity=1, rounded corners=2pt] at (-1.75,6.45) {no: cap hit (uncertified)\\fixed: \texttt{unresolved}; traj.: midpoint step};
+% Cap-hit uncertified exit cleanly around the left channel to unres box; traj. only continues to append
+\draw[darr, draw=oiOrangeDark] (cap.west) -| (-1.95,-1.55) -| (unres.north);
+\node[lab, anchor=south west, align=left, text=oiOrangeDark, fill=white, fill opacity=0.92, text opacity=1, rounded corners=2pt] at (-1.80,6.45) {no: cap hit (uncertified)};
+\draw[darr, draw=oiOrangeDark] (unres.east) -- node[lab, above, text=oiOrangeDark] {traj.} (append.west);
 
 \draw[arr, draw=oiBlueDark] (bits.south) -- node[lab, right, text=oiBlueDark] {outcomes} (check.north);
 \draw[arr] (lib) -- (req);
@@ -71,7 +73,9 @@
 \draw[arr] (elim) -- (cert);
 \draw[arr] (cert.north) |- node[lab, pos=0.25, left] {no} (rcheck.west);
 \draw[arr] (rcheck.north) -- (7.80,3.72) -| (req.south);
-\node[lab, anchor=north, align=center] at (5.35,3.68) {yes: $r\to r+1$ ($\le 30$), new block};
+\node[lab, anchor=north, align=center] at (5.75,3.68) {yes: $r\to r+1$ ($\le 30$)};
+\draw[darr, draw=oiOrangeDark] (3.85,3.72) -- (-1.95,3.72) -- (-1.95,-1.55);
+\node[lab, anchor=south west, text=oiOrangeDark] at (-1.80,3.75) {$r=30$ exhausted: \texttt{unresolved}};
 \draw[darr] (7.80,3.72) -- (design.south);
 \node[lab, anchor=west, text=oiOrangeDark, inner sep=2pt] at (7.92,3.96) {updated $\widetilde{\Sigma}_\alpha$};
 
@@ -79,12 +83,14 @@
 \draw[arr, draw=oiBlueDark] (rcheck.east) -- (11.85,2.75) -- (11.85,7.15) -- (cap.east);
 \node[lab, anchor=east, align=right, text=oiBlueDark] at (11.68,6.20) {no: next checkpoint\\(double live counts,\\prune dead, same $\bm{x}$)};
 
-\draw[arr, draw=oiGreenDark] (cert.south) -- (append.north);
+\draw[arr, draw=oiGreenDark] (cert.south) -- (append.north -| cert.south);
 \node[lab, anchor=west, text=oiGreenDark] at ($(cert.south)+(0.14,-0.34)$) {yes: certified $k$};
 \draw[arr, draw=oiGreenDark] (append) -- (done);
 \draw[arr, draw=oiGreenDark] (done) -- node[lab, above, text=oiGreenDark] {yes} (stop);
+% Outer loop resets prepared state AND round-1 selection at req (never bypassing req/design/cap)
 \draw[arr, draw=oiGreenDark] (done.south) |- (-2.35,-3.90) |- (state.west);
-\node[lab, anchor=south, text=oiGreenDark] at (0.6,-3.88) {no: next ADAPT iteration, $m\to m+1$};
+\draw[arr, draw=oiGreenDark] (-2.35,5.95) -| (req.north);
+\node[lab, anchor=south west, text=oiGreenDark] at (-1.80,-3.88) {no: next ADAPT iteration ($m\to m+1$; update $\ket{\psi_m}$, reset $r=1$, $S=\{1,\dots,M\}$)};
 
 % ---------------------------------------------------------------- bands
 \begin{scope}[on background layer]
@@ -94,5 +100,5 @@
 \end{scope}
 \node[font=\footnotesize\sffamily\bfseries, text=oiBlueDark, anchor=north west] at (-1.75,10.02) {QUANTUM SAMPLING (simulated, noiseless)};
 \node[font=\footnotesize\sffamily\bfseries, text=oiOrangeDark, anchor=north west] at (-1.75,7.68) {CLASSICAL SELECTION MODULE (one ADAPT step)};
-\node[font=\footnotesize\sffamily\bfseries, text=oiGreenDark, anchor=north west] at (-1.75,-1.15) {OUTER ADAPT-VQE LOOP (noiseless BFGS)};
+\node[font=\footnotesize\sffamily\bfseries, text=oiGreenDark, anchor=north east] at (17.00,-1.15) {OUTER ADAPT-VQE LOOP (noiseless BFGS)};
 \end{tikzpicture}

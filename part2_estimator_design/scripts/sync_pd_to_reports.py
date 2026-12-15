@@ -438,7 +438,9 @@ for p in sorted((PD / "pilot1_fw").glob("*__FC_SE_FW__strict_fw.jsonl")):
 # ==============================================================================
 growth_lines = []
 g_stats = {"strict": [], "rho010": [], "cs_shift": []}
-for sid, rlbl in [("rho010", "0.1"), ("strict", "0")]:
+for sid_i, (sid, rlbl) in enumerate([("strict", "0"), ("rho010", "0.1")]):
+    if sid_i > 0 and growth_lines:
+        growth_lines.append(r"\midrule")
     for st in STO_STATES:
         se125 = load_jsonl_glob(str(PD / "aux_growth" / f"{st}__FC_SE__g125_{sid}.jsonl"))
         cs125 = load_jsonl_glob(str(PD / "aux_growth" / f"{st}__FC_SE_CS_DATA__g125_{sid}.jsonl"))
@@ -802,7 +804,8 @@ for label, fn in [("sto", "pilot2_rehome_sto.json"), ("cas_eq", "pilot2_rehome_c
         for idx_t, sh_v in enumerate(r["shots"]):
             by_st[(r["state_id"], r["setting_id"])][r["mode"]][t0 + idx_t] = float(sh_v)
     p2_sum[label] = {}
-    for (st, sid), md in sorted(by_st.items()):
+    _st_idx = {x[0]: idx for idx, x in enumerate(STATE_ORDER)}
+    for (st, sid), md in sorted(by_st.items(), key=lambda kv: (_st_idx.get(kv[0][0], 999), kv[0][1])):
         tids = set(md["regroup_cs"].keys())
         se_pair = [r for r in load_core(st, "FC_SE", sid) if r["trial"] in tids]
         cs_pair = [r for r in load_core(st, "FC_SE_CS_DATA", sid) if r["trial"] in tids]
@@ -856,11 +859,11 @@ for st in fcmass_states:
         se_m1, cs_m1, pr_m1 = shots_arr(se_l1).mean(), shots_arr(cs_l1).mean(), shots_arr(pr_l1).mean()
         se_l2 = load_jsonl_glob(str(PD / "pilot3_fcl2" / f"{st}__FC_SE__{sid}_fcl2.jsonl"))
         cs_l2 = load_jsonl_glob(str(PD / "pilot3_fcl2" / f"{st}__FC_SE_CS_DATA__{sid}_fcl2.jsonl"))
-        r_se_l2 = f"{se_inf / shots_arr(se_l2).mean():.2f}" if se_l2 else "--"
-        r_cs_l2 = f"{cs_inf / shots_arr(cs_l2).mean():.2f}" if cs_l2 else "--"
+        r_se_l2 = f"{shots_arr(se_l2).mean() / se_inf:.2f}" if se_l2 else "--"
+        r_cs_l2 = f"{shots_arr(cs_l2).mean() / cs_inf:.2f}" if cs_l2 else "--"
         fcmass_lines.append(
-            f"{SHORT_LABELS[st]} & {rlbl} & {len(cs_l1)} & {fmt_sci(se_inf)} & {fmt_sci(se_m1)} & {se_inf/se_m1:.2f} & "
-            f"{fmt_sci(cs_inf)} & {fmt_sci(cs_m1)} & {cs_inf/cs_m1:.2f} & {pr_inf/pr_m1:.2f} & {r_se_l2} & {r_cs_l2} \\\\"
+            f"{SHORT_LABELS[st]} & {rlbl} & {len(cs_l1)} & {fmt_sci(se_inf)} & {fmt_sci(se_m1)} & {se_m1/se_inf:.2f} & "
+            f"{fmt_sci(cs_inf)} & {fmt_sci(cs_m1)} & {cs_m1/cs_inf:.2f} & {pr_m1/pr_inf:.2f} & {r_se_l2} & {r_cs_l2} \\\\"
         )
 (GEN / "gs_fcmass_body.tex").write_text("\n".join(fcmass_lines) + "\n\\bottomrule\n", encoding="utf-8")
 print(f"Wrote gs_fcmass_body.tex ({len(fcmass_lines)} rows)")
@@ -1044,12 +1047,13 @@ for idx_s, sid in enumerate(("strict", "rho010")):
         gap_s = f"{GAPS[st]:.1f}" if st in GAPS else "--"
         cisd_lines.append(
             f"{lbl} & {gap_s} & {rho_lbl} & {fmt_sci(cs_a.mean())} ({c_cs}/{n_cs}) & "
-            f"{fmt_ci(r_se, lo_se, hi_se, dag=dag_se)} & {fu_cell} & {pr_cell} & -- \\\\"
+            f"{fmt_ci(r_se, lo_se, hi_se, dag=dag_se)} & {fu_cell} & {pr_cell} \\\\"
         )
         cisd_summary[f"{st}__{sid}"] = {
             "n": n_cs, "cert": c_cs, "cs_mean": float(cs_a.mean()),
             "se_over_cs": round(r_se, 2), "prior_over_cs": None if r_pr is None else round(r_pr, 2),
         }
+cisd_lines.append(r"\bottomrule")
 (GEN / "gs_matrix_cisd_body.tex").write_text("\n".join(cisd_lines) + "\n", encoding="utf-8")
 print(f"Wrote gs_matrix_cisd_body.tex ({len(cisd_lines)} lines)")
 
@@ -1102,13 +1106,13 @@ print(f"Wrote gs_restart_body.tex ({len(restart_lines)} rows)")
 # 15 & 16. UNIFIED PRUNED STO-3G TRAJECTORIES (gs_traj_body.tex & gs_leaderout_traj_body.tex)
 # ==============================================================================
 TRAJ_SYS = [
-    ("BeH2_r133", r"BeH$_2$"),
-    ("H2O_eq", r"H$_2$O eq."),
-    ("H2O_str", r"H$_2$O str."),
     ("H4_a1", r"H$_4$ 1.0~\AA"),
     ("H4_a2", r"H$_4$ 2.0~\AA"),
     ("LiH_r16", r"LiH 1.6~\AA"),
     ("LiH_r30", r"LiH 3.0~\AA"),
+    ("BeH2_r133", r"BeH$_2$"),
+    ("H2O_eq", r"H$_2$O eq."),
+    ("H2O_str", r"H$_2$O str."),
 ]
 TRAJ_SYS_LBL = dict(TRAJ_SYS)
 TRAJ_SETTINGS = [
@@ -1162,20 +1166,30 @@ traj_lines = []
 traj_summary = {}
 for idx_sys, (sys_id, sys_lbl) in enumerate(TRAJ_SYS):
     if idx_sys > 0:
+        if traj_lines and traj_lines[-1].endswith(r"\\*"):
+            traj_lines[-1] = traj_lines[-1][:-1]
         traj_lines.append(r"\midrule")
+    traj_lines.append(r"\multicolumn{9}{@{}l}{\textbf{" + sys_lbl + r"}} \\*")
     strict_se = traj_recs.get((sys_id, "strict"), {}).get("SG_SE")
     tie_steps = []
     if strict_se:
         n_st = min(len(r["selections"]) for r in strict_se)
         tie_steps = [k for k in range(n_st) if np.mean([r["selections"][k]["cap_hit"] for r in strict_se]) > 0.5]
+    first_set_for_sys = True
     for sid, slbl in TRAJ_SETTINGS:
         d = traj_recs.get((sys_id, sid), {})
         ref = d.get("SG_SE_CS")
         ref_tot = np.array([x["total_shots"] for x in ref], float) if ref else None
+        ref_cap = float(np.mean([s["cap_hit"] for x in ref for s in x["selections"]])) if ref else 0.0
+        wrote_any = False
         for arm_id, _, arm_tex in TRAJ_ARMS:
             r = d.get(arm_id)
             if not r:
                 continue
+            if not wrote_any and not first_set_for_sys:
+                traj_lines.append(r"\addlinespace[2pt]")
+            wrote_any = True
+            first_set_for_sys = False
             n = len(r)
             tot = np.array([x["total_shots"] for x in r], float)
             its = np.array([x["iterations"] for x in r], float)
@@ -1189,13 +1203,14 @@ for idx_sys, (sys_id, sys_lbl) in enumerate(TRAJ_SYS):
                 r_val = 1.0
             elif ref_tot is not None:
                 r_val, r_lo, r_hi = boot_ratio(tot, ref_tot, rng=rng_traj)
-                rcell = f"{r_val:.2f} [{r_lo:.2f}, {r_hi:.2f}]"
+                dag = r"$^\dagger$" if (cap > 0.0 or ref_cap > 0.0) else ""
+                rcell = f"{r_val:.2f}{dag} [{r_lo:.2f}, {r_hi:.2f}]"
             else:
                 r_val, rcell = None, "--"
             reached = sum(bool(x["reached"]) for x in r)
             cap_str = r"$<1$" if (0.0 < 100 * cap < 0.5) else f"{100*cap:.0f}"
             traj_lines.append(
-                f"{sys_lbl} & {slbl} & {arm_tex} & {n} & {reached} & {its.mean():.2f} & "
+                f"{slbl} & {arm_tex} & {its.mean():.2f} & "
                 f"{fmt_sci(tot.mean())} & {fmt_sci(untied)} & {rcell} & {cap_str} & {100*best:.0f} & "
                 f"{(f'{100*tie_sh:.0f}' if tie_steps else '--')} \\\\*"
             )

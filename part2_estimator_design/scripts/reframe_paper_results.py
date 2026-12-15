@@ -55,7 +55,7 @@ def candidates(row) -> pd.DataFrame:
     q = gens[(gens.system == row.system) & (gens.state == row.state)]
     if row.state == "ADAPT":
         q = q[q.k == row.k]
-    return q[q.dEfull_mHa.notna()]
+    return q[q.dEfull_mHa.notna() & (q.abs_g > 1e-8)]
 
 
 def spread(row) -> float:

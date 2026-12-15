@@ -184,7 +184,7 @@ def draw(g: dict) -> None:
     cas_oracle_pending = len(g["se_oracle"]) < len(ALL_STATES)
     boxes = {
         "IG": ("IG-SE", "Crawford per-gradient FC;\nSE only (no sharing)", (0, 1, 0), ("SG", "SE", "CS"), "#F1F3F5", "#5C6773", "-", X1, YT),
-        "WT": ("SG-SE (weight)$^\\dagger$", "algebraic Pauli-weight FC;\nunpruned matched pair", (1, 1, 0), ("wt", "SE", "CS"), "#F1F3F5", "#5C6773", "--", X1, YM),
+        "WT": ("SG-SE (weight)$^\\dagger$", "decreasing Pauli-weight FC;\nunpruned matched pair", (1, 1, 0), ("wt", "SE", "CS"), "#F1F3F5", "#5C6773", "--", X1, YM),
         "FULL": ("SG-FULL", "pool $\\ell_\\infty$ shared FC;\nno elimination", (1, 0, 0), ("SG", "SE", "CS"), "#F1F3F5", "#5C6773", "-", X1, YB),
         "SE": ("SG-SE", "Tier 1: pool $\\ell_\\infty$ SG + SE;\nfixed splitting $\\mathbf{x}^0$", (1, 1, 0), ("SG", "SE", "CS"), "#E2F0F9", "#0072B2", "-", X2, YM),
         "CS": ("SG-SE-CS", "Tier 2: + convex CS;\nmeasured covariances", (1, 1, 1), ("SG", "SE", "CS"), "#E0F4ED", "#009E73", "-", X3, YT),
@@ -287,7 +287,7 @@ def draw(g: dict) -> None:
     ax.axvline(1.0, color="black", lw=1.8, zorder=2)
     CALLOUT = {
         ("ig_se", "c"): (5.5, 0.0, "left", "center"),
-        ("se_cs", "a"): (-4.0, 5.5, "right", "bottom"),
+        ("se_cs", "a"): (-0.5, -4.5, "center", "top"),
         ("se_cs", "b"): (-6.5, 0.0, "right", "center"),
     }
     for (key, label, grp), y in zip(rows, ypos):
