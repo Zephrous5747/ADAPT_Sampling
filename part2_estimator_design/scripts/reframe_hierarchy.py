@@ -240,7 +240,7 @@ def draw(g: dict) -> None:
         ("ig_cs", r"IG-SE $\to$ SG-SE-CS", 2),
         ("ig_prior", r"IG-SE $\to$ SG-SE-CS+prior", 2),
     ]
-    groups = ["Tier 1\n(fixed-split\n" + r"$\ell_\infty$ SG-SE)", "Tier 2\n(add convex\nsplitting)", "Total gain\nover\nbaselines"]
+    groups = ["Tier 1\n(fixed-home\n" + r"$\ell_\infty$ SG-SE)", "Tier 2\n(add convex\nsplitting)", "Total gain\nover\nbaselines"]
     colors = {"H4": BLUE, "LiH": ORANGE, "BeH2": GREEN, "H2O": PINK, "CAS": GREY}
     markers = {"H4": "o", "LiH": "s", "BeH2": "^", "H2O": "D", "CAS": "P"}
     # Mechanisms analyzed in Sec. IV.B:
