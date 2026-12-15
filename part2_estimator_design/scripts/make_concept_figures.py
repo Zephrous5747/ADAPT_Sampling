@@ -244,9 +244,9 @@ def make_toy_circuits(out_pdf: Path, preview_png: Path | None = None):
 
     fig.subplots_adjust(left=0.01, right=0.99, top=0.99, bottom=0.01)
     out_pdf.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.03)
+    fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.08)
     if preview_png is not None:
-        fig.savefig(preview_png, dpi=240, bbox_inches="tight", pad_inches=0.03)
+        fig.savefig(preview_png, dpi=240, bbox_inches="tight", pad_inches=0.08)
     plt.close(fig)
     print(f"Wrote {out_pdf}")
 
@@ -433,9 +433,9 @@ def make_bernstein_intuition(out_pdf: Path, preview_png: Path | None = None):
 
     fig.subplots_adjust(left=0.225, right=0.975, top=0.94, bottom=0.105)
     out_pdf.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.04)
+    fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.08)
     if preview_png is not None:
-        fig.savefig(preview_png, dpi=240, bbox_inches="tight", pad_inches=0.04)
+        fig.savefig(preview_png, dpi=240, bbox_inches="tight", pad_inches=0.08)
     plt.close(fig)
     print(f"Wrote {out_pdf}")
 
